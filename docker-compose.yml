@@ -1,0 +1,52 @@
+# ----- EXPLANATION -----
+# Docker Compose is used to ruan all parts of the application together,
+#
+# Currently the application consists of:
+#   - backend -> Spring Boot, runnig on port 8080
+#   - frontend -> Angular served with Nginx, accessible on port 4200
+#
+# Each service is built using the Dockerfile inside its own directory,
+#
+# Both containers are connected to the "chatbot-network". This allows the containers to communicate using their names, instead of the IP addresses.
+#
+# ----- HOWTO RUN -----
+# 1. Be in the root dorectory
+# 
+# 2. Build all containers:
+#     docker-compose up --build
+#
+# 3. If the built is successful then you should be able to access everything:
+#     Frontend -> http://localhost:4200
+#     Backend -> http://localhost:8080
+#
+# !!! IMPORTANT:
+# stop the application with CTRL + C and ALWAYS dremove the container/network:
+#   docker compose down
+
+
+
+services:
+
+  backend:
+    build:
+      context: ./backend
+    container_name: LU-MARP_CHATBOT-backend
+    ports:
+      - "8080:8080"
+    networks:
+      - chatbot-network
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: LU-MARP_CHATBOT-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+    networks:
+      - chatbot-network
+
+networks:
+  chatbot-network:
+    name: chatbot-network
