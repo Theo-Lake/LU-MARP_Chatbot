@@ -1,0 +1,8 @@
+# This file works like .gitignore. We want to reduce the size by ignoring files unneccessary for the building of the container.
+
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+.DS_Store
