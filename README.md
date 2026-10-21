@@ -1,43 +1,87 @@
-## Architecture
+# MARP-Guide Architecture Overview
 
+## Overview
+MARP-Guide is a Retrieval-Augmented Generation (RAG) chat application for answering questions about Lancaster University's Manual of Academic Regulations and Procedures (MARP).
+
+The system is planned as a microservice architecture with an Angular frontend, Spring Boot backend and separate Python services for document processing, embeddings, retrieval and LLM communication.
+
+## Repository Structure
 ```text
-LU-MARP_Chatbot/
-├── frontend/               # Angular UI
-├── backend/                # Spring Boot API and orchestration
-├── document-service/       # Downloads MARP PDFs and extracts text + metadata
-├── embedding-service/      # Chunks documents, creates embeddings and stores them
-├── retrieval-service/      # Embeds questions and retrieves the most relevant chunks
-├── llm-proxy/              # Sends retrieved context to two LLMs through OpenRouter
+MARP-Guide/
+├── frontend/               # Angular frontend
+├── backend/                # Spring Boot backend
+├── document-service/       # Planned: document processing
+├── embedding-service/      # Planned: embeddings and indexing
+├── retrieval-service/      # Planned: semantic retrieval
+├── llm-proxy/              # Planned: LLM communication
 ├── docs/                   # Project documentation
-├── README.md
-└── .gitignore
+├── docker-compose.yml
+└── README.md
 ```
 
-### Services
+## Frontend
+### Technology
+Angular
 
-**Frontend — Angular**  
-  User interface for asking questions, viewing citations, chat history and comparing the two LLM responses.
-  - **Rendering**
-    - The project is using SPA (Single Page Application)
-    - SPA means that the browser is only loading one main HTML and then Angular manages the other pages in the browser. 
-    - The alternative to that approach will be SRR (Server Site Rendering), where the initial page is rendered on the server before being sent to the browser. 
-    - The reason to use SPA over SSR is that this application does not require it, hence it will only introduce complexity when containerising the frontend.
+### Responsibilities
+- User interaction and chat interface
+- Sending requests to the backend
+- Displaying generated answers and citations
+- Displaying two LLM responses side-by-side
+- Accessing previous chats
 
-**Backend — Spring Boot**  
-Main API and orchestrator. Receives requests from the frontend and coordinates the other services.
+The frontend runs as a Docker container and communicates with the Spring Boot backend through HTTP/REST.
 
+## Backend
+### Technology
+Java / Spring Boot
 
-**Document Service — Python**  
-Finds and downloads MARP PDFs, extracts their text and preserves metadata such as title, page and URL.
+### Responsibilities
+- Exposing the REST API
+- Processing requests from the frontend
+- Coordinating other services
+- Managing chat history
+- Returning generated answers and citations
 
+### Backend Structure
+```text
+backend/
+└── src/main/java/com/example/backend/
+    ├── controller/
+    ├── service/
+    ├── repository/
+    ├── model/
+    ├── dto/
+    └── exception/
+```
 
-**Embedding Service — Python**  
-Splits extracted text into chunks, converts the chunks into vectors using an embedding model and stores them in the vector database.
+- `controller/` - REST endpoints and HTTP request handling
+- `service/` - Application business logic
+- `repository/` - Database access
+- `model/` - Application data models and entities
+- `dto/` - API request and response objects
+- `exception/` - Custom exceptions and error handling
 
+### Backend Flow
+```text
+Controller → Service → Repository → Database
+```
 
-**Retrieval Service — Python**  
-Converts the user's question into a vector using the same embedding model and retrieves the most relevant MARP chunks.
+## Planned Services
+- `document-service/` - MARP document processing
+- `embedding-service/` - Chunking, embeddings and vector indexing
+- `retrieval-service/` - Semantic search and retrieval
+- `llm-proxy/` - Communication with the generative LLMs
 
+## Additional Features
+### Chat History Persistence
+Save and retrieve previous conversations.
 
-**LLM Proxy — Python**  
-Sends the question and retrieved MARP context to two LLMs through OpenRouter and returns their generated answers.
+### Multi-Model Comparison
+Generate and display answers from two different LLMs side-by-side.
+
+## Deployment
+The frontend and backend are currently containerized and can be started together using Docker Compose:
+```bash
+docker compose up --build
+```
