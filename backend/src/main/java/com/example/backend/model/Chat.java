@@ -1,0 +1,35 @@
+package com.example.backend.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+
+@Entity
+@Table(name = "chats")
+public class Chat {
+
+    @Id 
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String title;
+    private LocalDateTime createdAt;
+
+    public Long getId () {return id;}
+
+    public String getTitle () {return title;}
+    public void setTitle (String title) {this.title = title;}
+
+    public LocalDateTime getCreatedAt () {return createdAt;}
+    @PrePersist
+    protected void setCreationTime () {createdAt = LocalDateTime.now();}
+
+    
+    @OneToMany(mappedBy = "chat")
+    private List<Message> messages = new ArrayList<>();
+
+    public List<Message> getMessages () {return messages;}
+
+}
