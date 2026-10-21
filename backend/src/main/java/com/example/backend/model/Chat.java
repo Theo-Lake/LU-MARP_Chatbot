@@ -10,6 +10,9 @@ import java.util.List;
 @Table(name = "chats")
 public class Chat {
 
+    public Chat () {}
+    public Chat (String title) {this.title = title;}
+
     @Id 
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
