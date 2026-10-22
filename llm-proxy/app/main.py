@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
-@app.get("/llm/health")
+@app.get("/health")
 def health():
     return {"message": "LLM endpoint is healthy", "status": "ok"}  
 
