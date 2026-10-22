@@ -6,6 +6,17 @@ import java.time.LocalDateTime;
 @Entity 
 @Table(name = "messages")
 public class Message {
+
+    public Message () {}
+    public Message (
+        String content, 
+        Chat chat,
+        MessageRole role
+    ) {
+        this.content = content;
+        this.chat = chat;
+        this.role = role;
+    }
     
     @Id 
     @GeneratedValue(strategy = GenerationType.IDENTITY)
