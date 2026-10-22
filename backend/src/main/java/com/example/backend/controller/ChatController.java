@@ -19,7 +19,7 @@ public class ChatController {
     public ChatController (ChatRepository chatRepository) {this.chatRepository = chatRepository;}
 
     @GetMapping 
-    public ResponseEntity<List<ChatResponse>> getChats () {
+    public ResponseEntity<List<ChatResponse>> getAllChats () {
         return ResponseEntity.ok(
             chatRepository.findAll()
                 .stream()

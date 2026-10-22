@@ -19,11 +19,11 @@ import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
 
 @RestController 
-@RequestMapping ("api/chats/{chatId}/messages")
+@RequestMapping ("/api/chats/{chatId}/messages")
 public class MessageController {
     
-    private MessageRepository messageRepository;
-    private ChatRepository chatRepository;
+    private final MessageRepository messageRepository;
+    private final ChatRepository chatRepository;
 
     public MessageController (
         MessageRepository messageRepository,
