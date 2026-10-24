@@ -32,14 +32,17 @@
 # ----- FOR QUESTIONS -----
 # If you have questions about that please ask me or read online
 
-# BUILD
-FROM eclipse-temurin:21-jdk AS build
+# TEST
+FROM eclipse-temurin:21-jdk AS test
 
 WORKDIR /app
 
 COPY . .
 
-RUN ./mvnw clean package
+# BUILD
+FROM test AS build
+
+RUN ./mvnw clean package -DskipTests
 
 # PROD
 FROM eclipse-temurin:21-jre
