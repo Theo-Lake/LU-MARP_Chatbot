@@ -13,7 +13,7 @@ interface ChatMessage {
   selector: 'app-chat-page',
   imports: [Button, ChatInput, PastConvo, TextBubble],
   templateUrl: './chatpage.html',
-  styleUrl: './chatpage.css'
+  styleUrl: './chatpage.css',
 })
 export class Chatpage {
   messages: ChatMessage[] = [];
@@ -21,8 +21,8 @@ export class Chatpage {
   conversations = [
     'Academic regulations',
     'Course registration requirements',
-    'Exam and assessment policies'
-  ];
+    'Exam and assessment policies',
+  ]; //TODO fetch from DB and make it dynamic
 
   sendMessage(text: string): void {
     this.messages.push({ text, role: 'user' });
