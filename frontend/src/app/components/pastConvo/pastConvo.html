@@ -1,0 +1,8 @@
+<button
+  class="conversation-item"
+  [class.conversation-item--active]="active"
+  type="button"
+  (click)="selected.emit()"
+>
+  <span class="conversation-title">{{ title }}</span>
+</button>

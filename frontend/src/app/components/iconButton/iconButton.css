@@ -1,0 +1,18 @@
+.icon-button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--accent-text);
+}

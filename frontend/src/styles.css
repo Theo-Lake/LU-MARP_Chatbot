@@ -1,1 +1,23 @@
 /* You can add global styles to this file, and also import other style files */
+:root {
+  --bg-sidebar: #141416;
+  --bg-base: #1A1A1D;
+  --bg-surface: #232327;
+  --bg-elevated: #2C2C31;
+  --border-subtle: #2E2E33;
+  --text-primary: #F2F2F3;
+  --text-secondary: #A6A6AD;
+  --accent: #D62828;
+  --accent-text: #FF6B6B;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: Inter, system-ui, sans-serif;
+}
