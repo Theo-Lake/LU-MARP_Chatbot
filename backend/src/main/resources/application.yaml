@@ -1,3 +1,13 @@
 spring:
   application:
     name: backend
+
+  datasource:
+    url: jdbc:postgresql://database:5432/chatbot
+    driver-class-name: org.postgresql.Driver
+    username: db
+    password: db
+
+  jpa:
+    hibernate:
+      ddl-auto: update
