@@ -1,9 +1,5 @@
 package com.example.backend.dto.message;
 
-import java.time.LocalDateTime;
-
-import com.example.backend.model.MessageRole;
-
 public class CreateMessageRequest {
     private String content;
     private String model;
