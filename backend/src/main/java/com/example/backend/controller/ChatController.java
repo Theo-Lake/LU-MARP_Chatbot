@@ -1,5 +1,7 @@
 package com.example.backend.controller;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,6 +17,16 @@ public class ChatController {
     private final ChatRepository chatRepository;
 
     public ChatController (ChatRepository chatRepository) {this.chatRepository = chatRepository;}
+
+    @GetMapping 
+    public ResponseEntity<List<ChatResponse>> getAllChats () {
+        return ResponseEntity.ok(
+            chatRepository.findAll()
+                .stream()
+                .map(chat -> new ChatResponse(chat))
+                .toList()
+        );
+    }
 
     @PostMapping 
     public ResponseEntity<ChatResponse> createChat (@RequestBody CreateChatRequest request) {

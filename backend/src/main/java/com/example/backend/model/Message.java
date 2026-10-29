@@ -2,6 +2,7 @@ package com.example.backend.model;
 
 import java.time.LocalDateTime;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,10 +18,22 @@ import jakarta.persistence.Table;
 @Table(name = "messages")
 public class Message {
 
-    @Id
+    public Message () {}
+    public Message (
+        String content, 
+        Chat chat,
+        MessageRole role
+    ) {
+        this.content = content;
+        this.chat = chat;
+        this.role = role;
+    }
+    
+    @Id 
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column (columnDefinition = "TEXT")
     private String content;
 
     private String model;
