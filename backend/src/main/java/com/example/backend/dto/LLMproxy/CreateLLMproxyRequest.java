@@ -1,29 +1,9 @@
 package com.example.backend.dto.LLMproxy;
 
-import com.example.backend.model.MessageRole;
 import java.util.List;
+import com.example.backend.model.ProxyMessage;
 
 public class CreateLLMproxyRequest {
-    public static class ProxyMessage {
-        private MessageRole role;
-        private String content;
-
-        public MessageRole getRole() {
-            return role;
-        }
-
-        public void setRole(MessageRole role) {
-            this.role = role;
-        }
-
-        public String getContent() {
-            return content;
-        }
-
-        public void setContent(String content) {
-            this.content = content;
-        }
-    }
 
     private List<ProxyMessage> messages;
     private String model;
