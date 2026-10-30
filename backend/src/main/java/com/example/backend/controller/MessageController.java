@@ -71,7 +71,7 @@ public class MessageController {
             pm.setContent(m.getContent());
             proxyMessages.add(pm);
         }
-        // TODO this could probably be made more efficient by cutting certain elements
+        // TODO we must make a button to reset context, and also for context to be reset after n messages
         // instead of just creating a new data type and adding a new data structure,
         // cost is time and space complexity. Of course in this s
 

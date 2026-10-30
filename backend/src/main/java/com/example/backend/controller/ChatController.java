@@ -10,30 +10,36 @@ import com.example.backend.dto.chat.CreateChatRequest;
 import com.example.backend.model.Chat;
 import com.example.backend.repository.ChatRepository;
 
-@RestController 
-@RequestMapping ("/api/chats")
+@RestController
+@RequestMapping("/api/chats")
 public class ChatController {
-    
+
     private final ChatRepository chatRepository;
 
-    public ChatController (ChatRepository chatRepository) {this.chatRepository = chatRepository;}
-
-    @GetMapping 
-    public ResponseEntity<List<ChatResponse>> getAllChats () {
-        return ResponseEntity.ok(
-            chatRepository.findAll()
-                .stream()
-                .map(chat -> new ChatResponse(chat))
-                .toList()
-        );
+    public ChatController(ChatRepository chatRepository) {
+        this.chatRepository = chatRepository;
     }
 
-    @PostMapping 
-    public ResponseEntity<ChatResponse> createChat (@RequestBody CreateChatRequest request) {
+    @GetMapping
+    public ResponseEntity<List<ChatResponse>> getAllChats() {
+        return ResponseEntity.ok(
+                chatRepository.findAll()
+                        .stream()
+                        .map(chat -> new ChatResponse(chat))
+                        .toList());
+    }
+
+    @GetMapping
+    public ChatResponse getChatById() {
+        return;
+    }
+
+    @PostMapping
+    public ResponseEntity<ChatResponse> createChat(@RequestBody CreateChatRequest request) {
         Chat chat = chatRepository.save(new Chat(request.getTitle()));
 
         return ResponseEntity
-            .status(201)
-            .body(new ChatResponse(chat));
+                .status(201)
+                .body(new ChatResponse(chat));
     }
 }

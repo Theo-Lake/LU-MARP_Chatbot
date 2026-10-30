@@ -96,9 +96,11 @@ services:
           "-c",
           "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
         ]
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       timeout: 5s
-      retries: 10
+      retries: 3
     networks:
       - chatbot-network
 
