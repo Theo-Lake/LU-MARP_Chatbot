@@ -18,22 +18,25 @@ import jakarta.persistence.Table;
 @Table(name = "messages")
 public class Message {
 
-    public Message () {}
-    public Message (
-        String content, 
-        Chat chat,
-        MessageRole role
-    ) {
+    public Message() {
+    }
+
+    public Message(
+            String content,
+            Chat chat,
+            MessageRole role,
+            String model) {
         this.content = content;
         this.chat = chat;
         this.role = role;
+        this.model = model;
     }
-    
-    @Id 
+
+    @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column (columnDefinition = "TEXT")
+    @Column(columnDefinition = "TEXT")
     private String content;
 
     private String model;

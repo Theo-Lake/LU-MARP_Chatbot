@@ -11,7 +11,7 @@
 #
 # ----- HOWTO RUN -----
 # 1. Be in the root dorectory
-# 
+#
 # 2. Build all containers:
 #     docker-compose up --build
 #
@@ -22,8 +22,6 @@
 # !!! IMPORTANT:
 # stop the application with CTRL + C and ALWAYS dremove the container/network:
 #   docker compose down
-
-
 
 services:
   backend-tests:
@@ -49,6 +47,8 @@ services:
         condition: service_healthy
       backend-tests:
         condition: service_completed_successfully
+      llmproxy:
+        condition: service_healthy
     networks:
       - chatbot-network
 
@@ -74,6 +74,28 @@ services:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U db -d chatbot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - chatbot-network
+
+  llmproxy:
+    build:
+      context: ./llm-proxy
+    container_name: LU-MARP_CHATBOT-llmproxy
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10

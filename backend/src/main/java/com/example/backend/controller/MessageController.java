@@ -20,7 +20,9 @@ import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
 
 import com.example.backend.dto.LLMproxy.CreateLLMproxyRequest;
+import com.example.backend.dto.LLMproxy.LLMproxyResponse;
 import com.example.backend.model.ProxyMessage;
+import com.example.backend.client.LLmProxyClient;
 
 @RestController
 @RequestMapping("/api/chats/{chatId}/messages")
@@ -28,50 +30,63 @@ public class MessageController {
 
     private final MessageRepository messageRepository;
     private final ChatRepository chatRepository;
+    private final LLmProxyClient llmProxyClient;
 
     public MessageController(
             MessageRepository messageRepository,
-            ChatRepository chatRepository) {
+            ChatRepository chatRepository,
+            LLmProxyClient llmProxyClient) {
         this.messageRepository = messageRepository;
         this.chatRepository = chatRepository;
+        this.llmProxyClient = llmProxyClient;
     }
 
     @GetMapping
     public ResponseEntity<List<MessageResponse>> getAllMessages(@PathVariable Long chatId) {
         return ResponseEntity.ok(
-                messageRepository.findByChatId(chatId)
+                messageRepository.findByChatIdOrderByCreatedAtAsc(chatId)
                         .stream()
                         .map(message -> new MessageResponse(message))
                         .toList());
     }
 
     @PostMapping
-    public ResponseEntity<MessageResponse> createMessage(
+    public ResponseEntity<List<MessageResponse>> createMessage(
             @PathVariable Long chatId,
             @RequestBody CreateMessageRequest request) {
         // TODO add this to services
         Chat chat = chatRepository.findById(chatId).orElseThrow(() -> new RuntimeException("Chat not found!"));
-        Message message = messageRepository.save(new Message(request.getContent(), chat, MessageRole.user));
+        Message messageUser = messageRepository
+                .save(new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
 
         // TODO add this to services
-        List<Message> history = messageRepository.findByChatId(chatId);
+        List<Message> history = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId);
         List<ProxyMessage> proxyMessages = new ArrayList<>();
 
+        // Making the proxyMessage list from the message model (message model has
+        // additional variables that aren't needed by the llm)
         for (Message m : history) {
             ProxyMessage pm = new ProxyMessage();
             pm.setRole(m.getRole());
             pm.setContent(m.getContent());
             proxyMessages.add(pm);
         }
+        // TODO this could probably be made more efficient by cutting certain elements
+        // instead of just creating a new data type and adding a new data structure,
+        // cost is time and space complexity. Of course in this s
 
         CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
         proxyRequest.setMessages(proxyMessages);
         proxyRequest.setModel(request.getModel());
-        // TODO generate proxy request
+        LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
+        Message messageAssistant = messageRepository
+                .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
+
+        // TODO add all these to services and call
 
         return ResponseEntity
                 .status(201)
-                .body(new MessageResponse(message));
+                .body(List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant)));
     }
 
 }
