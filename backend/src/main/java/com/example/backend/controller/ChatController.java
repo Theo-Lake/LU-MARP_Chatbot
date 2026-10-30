@@ -30,9 +30,15 @@ public class ChatController {
     }
 
     @GetMapping
-    public ChatResponse getChatById() {
-        return;
-    }
+    // public ChatResponse getChatById() {
+    // }
+    // TODO getChatById
+
+    @DeleteMapping
+    // TODO create delete chat
+
+    @PutMapping
+    // TODO create a PUT mapping to change title of the chat.
 
     @PostMapping
     public ResponseEntity<ChatResponse> createChat(@RequestBody CreateChatRequest request) {
