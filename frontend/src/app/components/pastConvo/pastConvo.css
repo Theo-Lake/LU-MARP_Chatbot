@@ -1,12 +1,20 @@
 .conversation-item {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
-  padding: 10px 12px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: transparent;
   color: var(--text-secondary);
+}
+
+.conversation-select {
+  min-width: 0;
+  flex: 1;
+  padding: 0.625rem 0.75rem;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
   text-align: left;
   text-overflow: ellipsis;
@@ -17,6 +25,26 @@
 .conversation-item:hover,
 .conversation-item--active {
   background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.conversation-delete {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  margin-right: 0.25rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.conversation-delete:hover {
+  background: var(--accent);
   color: var(--text-primary);
 }
 

@@ -6,22 +6,22 @@
 .composer {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
-  width: min(720px, calc(100% - 48px));
-  margin: 0 auto 24px;
-  padding: 12px 12px 12px 18px;
+  gap: 0.75rem;
+  width: min(45rem, calc(100% - 3rem));
+  margin: 0 auto 1.5rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.125rem;
   box-sizing: border-box;
-  border: 1px solid var(--border-subtle);
-  border-radius: 24px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
   background: var(--bg-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 20%);
 }
 
 .question-input {
   flex: 1;
   min-width: 0;
-  max-height: 160px;
-  padding: 8px 0;
+  max-height: 10rem;
+  padding: 0.5rem 0;
   resize: none;
   border: 0;
   outline: 0;
@@ -48,7 +48,7 @@
 
 @media (max-width: 600px) {
   .composer {
-    width: calc(100% - 32px);
-    margin-bottom: 16px;
+    width: calc(100% - 2rem);
+    margin-bottom: 1rem;
   }
 }

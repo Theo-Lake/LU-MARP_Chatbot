@@ -1,15 +1,15 @@
 .icon-button {
   display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 2.25rem;
   place-items: center;
   border: 0;
   border-radius: 50%;
   background: var(--accent);
   color: var(--text-primary);
   font: inherit;
-  font-size: 20px;
+  font-size: var(--font-size-icon);
   cursor: pointer;
 }
 

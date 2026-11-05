@@ -1,4 +1,6 @@
-import { Component, Input } from '@angular/core';
+// todo add functionality
+
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 type ButtonType = 'button' | 'submit' | 'reset';
 
@@ -10,4 +12,5 @@ type ButtonType = 'button' | 'submit' | 'reset';
 export class Button {
   @Input({ required: true }) text = '';
   @Input() type: ButtonType = 'button';
+  @Output() clicked = new EventEmitter<void>();
 }

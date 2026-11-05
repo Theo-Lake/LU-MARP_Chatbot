@@ -1,16 +1,57 @@
 <div class="page">
-  <aside class="sidebar" aria-label="Past conversations">
-    <h2 class="sidebar-title">Conversations</h2>
-    <app-button class="new-chat-button" text="+ new chat" />
-    <nav class="conversation-history" aria-label="Past conversations">
-      @for (conversation of conversations; track conversation; let index = $index) {
-        <app-past-convo
-          [title]="conversation"
-          [active]="selectedConversation === index"
-          (selected)="selectedConversation = index"
+  <aside class="sidebar" [class.sidebar--closed]="!sidebarOpen" aria-label="Past conversations">
+    <div class="sidebar-header">
+      <h2 class="sidebar-title">Conversations</h2>
+      <app-icon-button
+        [icon]="sidebarOpen ? 'X' : '→'"
+        [ariaLabel]="sidebarOpen ? 'Close sidebar' : 'Open sidebar'"
+        (clicked)="toggleSidebar()"
+      />
+    </div>
+
+    @if (sidebarOpen) {
+      <app-button
+        class="new-chat-button"
+        text="+ new chat"
+        (clicked)="startNewConversation()"
+      />
+      <nav class="conversation-history" aria-label="Past conversations">
+        @if (isCreatingConversation) {
+          <form class="new-conversation-form" (submit)="$event.preventDefault(); saveNewConversation()">
+            <label class="sr-only" for="new-conversation-title">New conversation name</label>
+            <input
+              id="new-conversation-title"
+              class="new-conversation-input"
+              type="text"
+              placeholder="Name this conversation"
+              [(ngModel)]="newConversationTitle"
+              name="newConversationTitle"
+              autofocus
+            />
+          </form>
+        }
+
+        @for (conversation of conversations; track $index; let index = $index) {
+          <app-past-convo
+            [title]="conversation"
+            [active]="selectedConversation === index"
+            (selected)="selectConversation(index)"
+            (deleted)="deleteConversation(index)"
+          />
+        }
+      </nav>
+      <div class="model-controls">
+        <app-model-selector
+          [open]="modelSelectorOpen"
+          [selectedModel]="selectedModel"
+          (modelSelected)="selectModel($event)"
         />
-      }
-    </nav>
+        <app-button
+          text="Choose AI model"
+          (clicked)="modelSelectorOpen = !modelSelectorOpen"
+        />
+      </div>
+    }
   </aside>
 
   <div class="content">
@@ -18,18 +59,19 @@
       <h1 class="title">MARP Guide / Academic Regulations</h1>
     </header>
 
-    <main class="conversation" aria-live="polite">
+    <main class="conversation" [class.conversation--empty]="messages.length === 0">
       @if (messages.length === 0) {
-        <p class="empty-state">Ask a question about the Manual of Academic Practices.</p>
+        <section class="greeting" aria-labelledby="greeting-title">
+          <h2 id="greeting-title">How may I help you?</h2>
+        </section>
       } @else {
-        <div class="message-list">
-          @for (message of messages; track $index) {
-            <app-text-bubble [text]="message.text" [role]="message.role" />
-          }
-        </div>
+        <app-message-list
+          [messages]="messages"
+          [isLoading]="isLoading"
+        />
       }
-    </main>
 
-    <app-chat-input (messageSent)="sendMessage($event)" />
+      <app-chat-input (messageSent)="sendMessage($event)" />
+    </main>
   </div>
 </div>

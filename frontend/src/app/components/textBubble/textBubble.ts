@@ -1,3 +1,5 @@
+// todo add functionality
+
 import { Component, Input } from '@angular/core';
 
 export type TextBubbleRole = 'assistant' | 'user';

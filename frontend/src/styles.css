@@ -5,6 +5,14 @@
   --bg-surface: #232327;
   --bg-elevated: #2C2C31;
   --border-subtle: #2E2E33;
+  --border-width: 1px;
+  --font-size-small: 0.8125rem;  /* 13px */
+  --font-size-body: 0.9375rem;   /* 15px */
+  --font-size-icon: 1.25rem;     /* 20px */
+  --radius-small: 0.5rem;        /* 8px */
+  --radius-control: 1.5rem;       /* 24px */
+  --radius-bubble: 1.125rem;     /* 18px */
+  --radius-bubble-corner: 0.25rem; /* 4px */
   --text-primary: #F2F2F3;
   --text-secondary: #A6A6AD;
   --accent: #D62828;
