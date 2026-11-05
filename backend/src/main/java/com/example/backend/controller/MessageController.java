@@ -16,6 +16,8 @@ import com.example.backend.service.MessageService;
 
 @RestController
 @RequestMapping("/api/chats/{chatId}/messages")
+// TODO probably must check if a chat exists to allow such endpoints to be
+// called.
 public class MessageController {
 
     private final MessageService messageService;
