@@ -7,4 +7,6 @@ import java.util.List;
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
     List<Message> findByChatIdOrderByCreatedAtAsc(Long chatId);
+
+    void deleteByChatId(Long chatId);
 }

@@ -26,8 +26,6 @@ public class MessageController {
         this.messageService = messageService;
     }
 
-    // TODO Should this exist here? isnt like only chat supposed to be able to fetch
-    // ALL messages?
     @GetMapping
     public ResponseEntity<List<MessageResponse>> getAllMessages(@PathVariable Long chatId) {
         return ResponseEntity.ok(
