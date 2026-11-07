@@ -16,8 +16,7 @@ import com.example.backend.service.MessageService;
 
 @RestController
 @RequestMapping("/api/chats/{chatId}/messages")
-// TODO probably must check if a chat exists to allow such endpoints to be
-// called.
+
 public class MessageController {
 
     private final MessageService messageService;
@@ -26,8 +25,6 @@ public class MessageController {
         this.messageService = messageService;
     }
 
-    // TODO Should this exist here? isnt like only chat supposed to be able to fetch
-    // ALL messages?
     @GetMapping
     public ResponseEntity<List<MessageResponse>> getAllMessages(@PathVariable Long chatId) {
         return ResponseEntity.ok(
@@ -47,5 +44,3 @@ public class MessageController {
     }
 
 }
-
-//

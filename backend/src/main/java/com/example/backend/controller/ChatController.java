@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,16 +33,24 @@ public class ChatController {
                 chatService.getAllChats());
     }
 
-    @GetMapping
-    // public ChatResponse getChatById() {
-    // }
-    // TODO getChatById
+    @GetMapping("/{id}")
+    public ChatResponse getChatById(@PathVariable Long id) {
+        return chatService.getChatById(id);
+    }
 
-    @DeleteMapping
-    // TODO create delete chat
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteChatById(@PathVariable Long id) {
+        chatService.deleteChatById(id);
+        return ResponseEntity.noContent().build();
+    }
 
-    @PutMapping
-    // TODO create a PUT mapping to change title of the chat.
+    @PutMapping("/{id}")
+    public ResponseEntity<ChatResponse> updateChatById(
+            @PathVariable Long id,
+            @RequestBody CreateChatRequest request) {
+        return ResponseEntity.ok(
+                chatService.updateChatById(id, request));
+    }
 
     @PostMapping
     public ResponseEntity<ChatResponse> createChat(@RequestBody CreateChatRequest request) {
