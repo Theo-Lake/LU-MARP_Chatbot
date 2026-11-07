@@ -3,7 +3,9 @@ package com.example.backend.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.backend.client.LLmProxyClient;
 import com.example.backend.dto.LLMproxy.CreateLLMproxyRequest;
@@ -32,6 +34,10 @@ public class MessageService {
     }
 
     public List<MessageResponse> getAllMessages(long chatId) {
+
+        chatRepository.findById(chatId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!")); // returns 404
+
         return messageRepository.findByChatIdOrderByCreatedAtAsc(chatId)
                 .stream()
                 .map(message -> new MessageResponse(message))
