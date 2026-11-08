@@ -24,6 +24,18 @@
 #   docker compose down
 
 services:
+  backend-tests:
+    build:
+      context: ./backend
+      target: test
+    container_name: LU-MARP_CHATBOT-backend-tests
+    command: ["./mvnw", "test"]
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - chatbot-network
+
   backend:
     build:
       context: ./backend
@@ -31,7 +43,12 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - llmproxy
+      database:
+        condition: service_healthy
+      backend-tests:
+        condition: service_completed_successfully
+      llmproxy:
+        condition: service_healthy
     networks:
       - chatbot-network
 
@@ -46,17 +63,50 @@ services:
     networks:
       - chatbot-network
 
+  database:
+    image: postgres:17
+    container_name: LU-MARP_CHATBOT-database
+    environment:
+      POSTGRES_DB: chatbot
+      POSTGRES_USER: db
+      POSTGRES_PASSWORD: db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U db -d chatbot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - chatbot-network
+
   llmproxy:
     build:
       context: ./llm-proxy
     container_name: LU-MARP_CHATBOT-llmproxy
-    env_file:
-      - .env
     ports:
       - "8000:8000"
+    env_file:
+      - .env
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
     networks:
       - chatbot-network
 
 networks:
   chatbot-network:
     name: chatbot-network
+
+volumes:
+  postgres-data:
