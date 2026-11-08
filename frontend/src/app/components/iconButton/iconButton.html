@@ -1,0 +1,8 @@
+<button
+  class="icon-button"
+  [type]="type"
+  [attr.aria-label]="ariaLabel"
+  (click)="clicked.emit()"
+>
+  <span aria-hidden="true">{{ icon }}</span>
+</button>

@@ -1,0 +1,16 @@
+@if (open) {
+  <div class="model-menu" role="listbox" aria-label="Choose an AI model">
+    @for (model of models; track model) {
+      <button
+        class="model-option"
+        [class.model-option--selected]="model === selectedModel"
+        type="button"
+        role="option"
+        [attr.aria-selected]="model === selectedModel"
+        (click)="selectModel(model)"
+      >
+        {{ model }}
+      </button>
+    }
+  </div>
+}

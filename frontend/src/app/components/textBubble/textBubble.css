@@ -1,0 +1,27 @@
+:host {
+  display: flex;
+  width: 100%;
+}
+
+.bubble {
+  max-width: min(40rem, 80%);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-bubble);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bubble--assistant {
+  margin-right: auto;
+  border-top-left-radius: var(--radius-bubble-corner);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.bubble--user {
+  margin-left: auto;
+  border-top-right-radius: var(--radius-bubble-corner);
+  background: var(--accent);
+  color: var(--text-primary);
+}
