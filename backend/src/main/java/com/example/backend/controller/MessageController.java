@@ -12,48 +12,35 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.backend.dto.message.CreateMessageRequest;
 import com.example.backend.dto.message.MessageResponse;
-import com.example.backend.model.Chat;
-import com.example.backend.model.Message;
-import com.example.backend.model.MessageRole;
-import com.example.backend.repository.ChatRepository;
-import com.example.backend.repository.MessageRepository;
+import com.example.backend.service.MessageService;
 
-@RestController 
-@RequestMapping ("/api/chats/{chatId}/messages")
+@RestController
+@RequestMapping("/api/chats/{chatId}/messages")
+
 public class MessageController {
-    
-    private final MessageRepository messageRepository;
-    private final ChatRepository chatRepository;
 
-    public MessageController (
-        MessageRepository messageRepository,
-        ChatRepository chatRepository
-    ) {
-        this.messageRepository = messageRepository;
-        this.chatRepository = chatRepository;
+    private final MessageService messageService;
+
+    public MessageController(MessageService messageService) {
+        this.messageService = messageService;
     }
 
-    @GetMapping 
-    public ResponseEntity<List<MessageResponse>> getAllMessages (@PathVariable Long chatId) {
+    @GetMapping
+    public ResponseEntity<List<MessageResponse>> getAllMessages(@PathVariable Long chatId) {
         return ResponseEntity.ok(
-            messageRepository.findByChatIdOrderByCreatedAtAsc(chatId)
-                .stream()
-                .map(message -> new MessageResponse(message))
-                .toList()
-        );
+                messageService.getAllMessages(chatId));
     }
 
     @PostMapping
-    public ResponseEntity<MessageResponse> createMessage (
-        @PathVariable Long chatId,
-        @RequestBody CreateMessageRequest request
-    ) {
-        Chat chat = chatRepository.findById(chatId).orElseThrow(() -> new RuntimeException("Chat not found!"));
-        Message message = messageRepository.save(new Message(request.getContent(), chat, MessageRole.USER));
+    public ResponseEntity<List<MessageResponse>> createMessage(
+            @PathVariable Long chatId,
+            @RequestBody CreateMessageRequest request) {
+
+        List<MessageResponse> responses = messageService.createMessage(chatId, request);
 
         return ResponseEntity
-            .status(201)
-            .body(new MessageResponse(message));
+                .status(201)
+                .body(responses);
     }
 
 }
