@@ -51,6 +51,8 @@ services:
         condition: service_completed_successfully
       llmproxy:
         condition: service_healthy
+      retrieval-service:
+        condition: service_healthy
     networks:
       - chatbot-network
 
@@ -80,7 +82,7 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - chatbot-network  
+      - chatbot-network
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -117,7 +119,40 @@ services:
     ports:
       - "8002:8002"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - chatbot-network
+
+  retrieval-service:
+    build:
+      context: ./retrieval-service
+    container_name: LU-MARP_CHATBOT-retrieval-service
+    environment:
+      EMBEDDING_SERVICE_URL: http://embedding-service:8002
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      embedding-service:
+        condition: service_healthy
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10

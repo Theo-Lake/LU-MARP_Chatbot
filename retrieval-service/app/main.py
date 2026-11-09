@@ -13,5 +13,6 @@ def health():
 
 @app.post("/search", response_model=SearchResponse)
 async def search(req: SearchRequest):
-    return SearchResponse
+    return SearchResponse(results=[]) #TODO call qdrant
+
 
