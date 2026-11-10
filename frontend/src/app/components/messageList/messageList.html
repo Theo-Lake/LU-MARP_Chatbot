@@ -3,19 +3,19 @@
     <p class="empty-state">Ask a question about the Manual of Academic Practices.</p>
   }
 
-  @if (messages.length > 0) {
+  @if (messages.length > 0 || isLoading) {
     <div class="message-list">
       @for (message of messages; track $index) {
         <app-text-bubble [text]="message.text" [role]="message.role" />
       }
-    </div>
-  }
 
-  @if (isLoading) {
-    <div class="typing-indicator" aria-label="Assistant is typing">
-      <span></span>
-      <span></span>
-      <span></span>
+      @if (isLoading) {
+        <div class="typing-indicator" aria-label="Assistant is typing">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      }
     </div>
   }
 </section>
