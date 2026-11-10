@@ -1,10 +1,12 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 
-from app.config import MODEL_NAME
+from app.config import INDEXING_ENABLED, MODEL_NAME
 from app.embedder import Embedder
+from app.indexer import run_indexer
 from app.schemas import (
     ChunkEmbedding,
     ChunksRequest,
@@ -13,13 +15,23 @@ from app.schemas import (
     QueryResponse,
 )
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.embedder = Embedder(MODEL_NAME)
+
+    indexer_task = None
+    if INDEXING_ENABLED:
+        # Runs in the background next to the API.
+        indexer_task = asyncio.create_task(run_indexer(app.state.embedder))
+
     yield
+
+    if indexer_task:
+        indexer_task.cancel()
 
 
 app = FastAPI(lifespan=lifespan)

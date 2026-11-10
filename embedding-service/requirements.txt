@@ -33,3 +33,13 @@ pytest
 # Required by FastAPI's TestClient, which the tests use to call
 # the endpoints without starting a real server.
 httpx
+
+
+# ----- QDRANT-CLIENT -----
+# Used to save the embeddings in the Qdrant vector database.
+qdrant-client
+
+
+# ----- AIO-PIKA -----
+# Used to read the document.extracted events from RabbitMQ.
+aio-pika
