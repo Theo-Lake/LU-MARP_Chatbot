@@ -10,14 +10,13 @@
     </div>
 
     @if (sidebarOpen) {
-      <app-button
-        class="new-chat-button"
-        text="+ new chat"
-        (clicked)="startNewConversation()"
-      />
+      <app-button class="new-chat-button" text="+ new chat" (clicked)="startNewConversation()" />
       <nav class="conversation-history" aria-label="Past conversations">
         @if (isCreatingConversation) {
-          <form class="new-conversation-form" (submit)="$event.preventDefault(); saveNewConversation()">
+          <form
+            class="new-conversation-form"
+            (submit)="$event.preventDefault(); saveNewConversation()"
+          >
             <label class="sr-only" for="new-conversation-title">New conversation name</label>
             <input
               id="new-conversation-title"
@@ -31,12 +30,12 @@
           </form>
         }
 
-        @for (conversation of conversations; track $index; let index = $index) {
+        @for (conversation of conversations(); track conversation.id) {
           <app-past-convo
-            [title]="conversation"
-            [active]="selectedConversation === index"
-            (selected)="selectConversation(index)"
-            (deleted)="deleteConversation(index)"
+            [title]="conversation.title"
+            [active]="selectedConversation() === conversation.id"
+            (selected)="selectConversation(conversation.id)"
+            (deleted)="deleteConversation(conversation.id)"
           />
         }
       </nav>
@@ -47,7 +46,7 @@
           (modelSelected)="selectModel($event)"
         />
         <app-button
-          text="Choose AI model"
+          [text]="selectedModelLabel"
           (clicked)="modelSelectorOpen = !modelSelectorOpen"
         />
       </div>
@@ -59,16 +58,13 @@
       <h1 class="title">MARP Guide / Academic Regulations</h1>
     </header>
 
-    <main class="conversation" [class.conversation--empty]="messages.length === 0">
-      @if (messages.length === 0) {
+    <main class="conversation" [class.conversation--empty]="messages().length === 0">
+      @if (messages().length === 0) {
         <section class="greeting" aria-labelledby="greeting-title">
           <h2 id="greeting-title">How may I help you?</h2>
         </section>
       } @else {
-        <app-message-list
-          [messages]="messages"
-          [isLoading]="isLoading"
-        />
+        <app-message-list [messages]="messages()" [isLoading]="isLoading()" />
       }
 
       <app-chat-input (messageSent)="sendMessage($event)" />

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ChatResponse } from '../models/chat/chatResponse';
-import { CreateChatRequest } from '../models/chat/CreatechatRequest';
+import { CreateChatRequest } from '../models/chat/CreateChatRequest';
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
