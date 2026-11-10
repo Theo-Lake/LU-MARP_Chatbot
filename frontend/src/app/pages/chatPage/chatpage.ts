@@ -99,7 +99,16 @@ export class Chatpage implements OnInit {
           }
           this.isLoading.set(false);
         },
-        error: () => this.isLoading.set(false),
+        error: () => {
+          this.messages.update((list) => [
+            ...list,
+            {
+              text: 'Sorry, the model could not respond. It may be rate-limited right now. Try again in a moment or pick another model.',
+              role: 'assistant',
+            },
+          ]);
+          this.isLoading.set(false);
+        },
       });
   }
 
