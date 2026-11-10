@@ -1,0 +1,48 @@
+# ----- EXPLANATION -----
+# This file contains the Python dependencies required by the Document Service.
+#
+# The dependencies are installed inside the Docker container using:
+#     pip install --no-cache-dir -r requirements.txt
+
+
+# ----- FASTAPI -----
+# Used to create the REST API for the Document Service.
+# It allows other services to communicate with this microservice
+# through HTTP endpoints such as /health.
+fastapi
+
+
+# ----- UVICORN -----
+# ASGI server used to run the FastAPI application.
+# FastAPI defines the API, while Uvicorn actually starts the server
+# and listens for HTTP requests on port 8001.
+uvicorn
+
+
+# ----- HTTPX -----
+# Used to make HTTP requests to the Lancaster MARP website
+# and later download the PDF documents.
+httpx
+
+
+# ----- BEAUTIFULSOUP4 -----
+# Used to parse the HTML of the Lancaster MARP page
+# and find the links to the PDF documents.
+beautifulsoup4
+
+
+# ----- PYTEST -----
+# Used to run the automated tests for the Document Service.
+# The tests check that the PDF links are discovered correctly.
+pytest
+
+
+# ----- PYPDF -----
+# Used to extract the text and metadata from the MARP PDF documents,
+# page by page, so the chatbot can cite page numbers.
+pypdf
+
+
+# ----- AIO-PIKA -----
+# Used to connect to RabbitMQ and publish the DocumentDiscovered and DocumentExtracted events for the Embedding/Indexing Service.
+aio-pika
