@@ -2,5 +2,6 @@ package com.example.backend.model;
 
 public enum MessageRole {
     user,
-    assistant
+    assistant,
+    system
 }

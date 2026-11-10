@@ -27,7 +27,7 @@ public class MessageController {
 
     @GetMapping
     public ResponseEntity<List<MessageResponse>> getAllMessages(@PathVariable Long chatId) {
-        return ResponseEntity.ok(
+        return ResponseEntity.<List<MessageResponse>>ok(
                 messageService.getAllMessages(chatId));
     }
 
