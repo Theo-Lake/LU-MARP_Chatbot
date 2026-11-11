@@ -1,0 +1,18 @@
+@if (open) {
+  <div class="model-menu" role="listbox" aria-label="Choose an AI model">
+    @for (model of models; track model.id) {
+      <button
+        class="model-option"
+        [class.model-option--selected]="model.id === selectedModel"
+        type="button"
+        role="option"
+        [attr.aria-selected]="model.id === selectedModel"
+        (click)="selectModel(model.id)"
+      >
+        {{ model.label }}
+      </button>
+    }
+  </div>
+}
+
+<!--TODO Make it so any model can be inputted from openrouter -->

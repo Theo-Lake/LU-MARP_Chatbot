@@ -1,0 +1,17 @@
+<form class="composer" (submit)="$event.preventDefault(); sendMessage()">
+  <label class="sr-only" for="question">Ask a question</label>
+  <textarea
+    id="question"
+    class="question-input"
+    rows="1"
+    placeholder="Ask a question..."
+    [(ngModel)]="question"
+    name="question"
+    (keydown)="handleKeydown($event)"
+  ></textarea>
+  <app-icon-button
+    icon="&uarr;"
+    ariaLabel="Send question"
+    type="submit"
+  />
+</form>

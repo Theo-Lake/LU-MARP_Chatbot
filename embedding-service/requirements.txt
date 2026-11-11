@@ -1,0 +1,45 @@
+# ----- EXPLANATION -----
+# This file contains the Python dependencies required by the Embedding Service.
+#
+# The dependencies are installed inside the Docker container using:
+#     pip install --no-cache-dir -r requirements.txt
+#
+# NOTE: PyTorch is NOT listed here. It is installed separately in the
+# Dockerfile, using the CPU-only version, to keep the image small.
+#
+#
+# ----- FASTAPI -----
+# Used to create the REST API for the Embedding Service.
+fastapi
+
+
+# ----- UVICORN -----
+# ASGI server used to run the FastAPI application on port 8002.
+uvicorn
+
+
+# ----- SENTENCE-TRANSFORMERS -----
+# Used to load the all-MiniLM-L6-v2 model and turn text into
+# embeddings (vectors of 384 numbers that describe the meaning of the text).
+sentence-transformers
+
+
+# ----- PYTEST -----
+# Used to run the automated tests for the Embedding Service.
+pytest
+
+
+# ----- HTTPX -----
+# Required by FastAPI's TestClient, which the tests use to call
+# the endpoints without starting a real server.
+httpx
+
+
+# ----- QDRANT-CLIENT -----
+# Used to save the embeddings in the Qdrant vector database.
+qdrant-client
+
+
+# ----- AIO-PIKA -----
+# Used to read the document.extracted events from RabbitMQ.
+aio-pika

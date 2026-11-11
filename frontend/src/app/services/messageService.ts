@@ -1,0 +1,18 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { CreateMessageRequest } from '../models/message/CreateMessageRequest';
+import { MessageResponse } from '../models/message/messageResponse';
+
+@Injectable({ providedIn: 'root' })
+export class MessageService {
+  private http = inject(HttpClient);
+  private baseUrl = `http://localhost:8080/api/chats`;
+
+  getAllMessages(chatId: number) {
+    return this.http.get<MessageResponse[]>(`${this.baseUrl}/${chatId}/messages`);
+  }
+
+  createMessage(request: CreateMessageRequest, chatId: number) {
+    return this.http.post<MessageResponse[]>(`${this.baseUrl}/${chatId}/messages`, request);
+  }
+}

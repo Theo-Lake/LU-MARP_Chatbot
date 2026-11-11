@@ -1,0 +1,13 @@
+.button {
+  padding: 0.625rem 1rem;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--accent-text);
+}

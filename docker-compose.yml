@@ -4,6 +4,7 @@
 # Currently the application consists of:
 #   - backend -> Spring Boot, runnig on port 8080
 #   - frontend -> Angular served with Nginx, accessible on port 4200
+#   - document-service -> Python FastAPI, running on port 8001
 #
 # Each service is built using the Dockerfile inside its own directory,
 #
@@ -11,19 +12,18 @@
 #
 # ----- HOWTO RUN -----
 # 1. Be in the root dorectory
-# 
+#
 # 2. Build all containers:
 #     docker-compose up --build
 #
 # 3. If the built is successful then you should be able to access everything:
 #     Frontend -> http://localhost:4200
 #     Backend -> http://localhost:8080
+#     Document Service -> http://localhost:8001/docs
 #
 # !!! IMPORTANT:
 # stop the application with CTRL + C and ALWAYS dremove the container/network:
 #   docker compose down
-
-
 
 services:
   backend-tests:
@@ -49,6 +49,10 @@ services:
         condition: service_healthy
       backend-tests:
         condition: service_completed_successfully
+      llmproxy:
+        condition: service_healthy
+      retrieval-service:
+        condition: service_healthy
     networks:
       - chatbot-network
 
@@ -80,9 +84,131 @@ services:
     networks:
       - chatbot-network
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: LU-MARP_CHATBOT-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - chatbot-network
+
+  qdrant:
+    image: qdrant/qdrant
+    container_name: LU-MARP_CHATBOT-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks:
+      - chatbot-network
+
+
+  document-service:
+    build:
+      context: ./document-service
+    container_name: LU-MARP_CHATBOT-document-service
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
+    networks:
+      - chatbot-network
+
+  embedding-service:
+    build:
+      context: ./embedding-service
+    container_name: LU-MARP_CHATBOT-embedding-service
+    environment:
+      INDEXING_ENABLED: "true"
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - chatbot-network
+
+  retrieval-service:
+    build:
+      context: ./retrieval-service
+    container_name: LU-MARP_CHATBOT-retrieval-service
+    environment:
+      EMBEDDING_SERVICE_URL: http://embedding-service:8002
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      embedding-service:
+        condition: service_healthy
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - chatbot-network
+
+  llmproxy:
+    build:
+      context: ./llm-proxy
+    container_name: LU-MARP_CHATBOT-llmproxy
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+    networks:
+      - chatbot-network
+
 networks:
   chatbot-network:
     name: chatbot-network
 
 volumes:
   postgres-data:
+  qdrant-data:
