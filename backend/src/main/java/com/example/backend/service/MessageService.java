@@ -3,6 +3,8 @@ package com.example.backend.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -26,6 +28,8 @@ import com.example.backend.dto.retrieval.SearchResponse;
 
 @Service
 public class MessageService {
+
+    private static final Logger log = LoggerFactory.getLogger(MessageService.class);
 
     private final MessageRepository messageRepository;
     private final ChatRepository chatRepository;
@@ -63,6 +67,7 @@ public class MessageService {
             SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(request.getContent(), 5));
             results = searchResponse.getResults();
         } catch (RestClientException e) {
+            log.warn("Retrieval failed, answering without MARP context: {}", e.getMessage());
             results = List.of();
         }
 
@@ -111,6 +116,7 @@ public class MessageService {
         proxyRequest.setMessages(proxyMessages);
         proxyRequest.setModel(request.getModel());
         LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
+        log.info("Chat {}: {} chunks retrieved, answered by {}", chatId, results == null ? 0 : results.size(), response.getModel());
         Message messageAssistant = messageRepository
                 .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
 
