@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.discovery import URL, fetch_html, parse_pdf_links
@@ -6,7 +9,14 @@ from app.events import DOCUMENT_DISCOVERED_QUEUE, DOCUMENT_EXTRACTED_QUEUE, publ
 from app.extractor import extract_pdf
 from app.models import DocumentDiscovered, DocumentExtracted, IngestResponse
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(ingest_documents())
+    yield
+    task.cancel()
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/health")

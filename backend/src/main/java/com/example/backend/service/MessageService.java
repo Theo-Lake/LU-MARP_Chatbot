@@ -76,6 +76,8 @@ public class MessageService {
                         .append(r.getTitle())
                         .append(", p.")
                         .append(r.getPageNumber())
+                        .append(", ")
+                        .append(r.getUrl())
                         .append("] ")
                         .append(r.getText())
                         .append("\n\n");
@@ -86,7 +88,7 @@ public class MessageService {
             systemMessage.setRole(MessageRole.system);
             systemMessage.setContent(
                     "Answer the question using only the MARP passages below. "
-                            + "Cite the title and page number for each fact. "
+                            + "Cite the title, page number and link for each fact, in the form [Title, p.N, URL]. "
                             + "If the answer is not in the passages, say you could not find it in MARP.\n\n"
                             + context);
             proxyMessages.add(systemMessage);
