@@ -47,3 +47,10 @@ class ChunksResponse(BaseModel):
     model: str
     dimension: int
     embeddings: list[ChunkEmbedding]
+
+
+class ChunksIndexed(BaseModel):
+    title: str
+    url: str
+    chunk_count: int
+    collection: str

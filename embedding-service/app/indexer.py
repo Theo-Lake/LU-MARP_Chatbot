@@ -6,12 +6,14 @@ import aio_pika
 
 from app.chunker import chunk_document
 from app.config import (
+    CHUNKS_INDEXED_QUEUE,
     COLLECTION_NAME,
     DOCUMENT_EXTRACTED_QUEUE,
     MAX_BATCH_SIZE,
     QDRANT_URL,
     RABBITMQ_URL,
 )
+from app.schemas import ChunksIndexed
 from app.vector_store import VectorStore
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ async def index_document(document, embedder, store):
         await store.upsert(batch, vectors)
 
     logger.info("Indexed %s chunks from %s", len(chunks), document["title"])
+    return len(chunks)
 
 
 async def consume(embedder, store):
@@ -36,13 +39,30 @@ async def consume(embedder, store):
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=1)
         queue = await channel.declare_queue(DOCUMENT_EXTRACTED_QUEUE, durable=True)
+        await channel.declare_queue(CHUNKS_INDEXED_QUEUE, durable=True)
 
         async with queue.iterator() as messages:
             async for message in messages:
                 try:
                     async with message.process(requeue=False):
                         event = json.loads(message.body)
-                        await index_document(event["document"], embedder, store)
+                        document = event["document"]
+                        chunk_count = await index_document(document, embedder, store)
+
+                        indexed = ChunksIndexed(
+                            title=document["title"],
+                            url=document["url"],
+                            chunk_count=chunk_count,
+                            collection=COLLECTION_NAME,
+                        )
+                        await channel.default_exchange.publish(
+                            aio_pika.Message(
+                                body=indexed.model_dump_json().encode(),
+                                content_type="application/json",
+                                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                            ),
+                            routing_key=CHUNKS_INDEXED_QUEUE,
+                        )
                 except Exception:
                     logger.exception("Failed to index a document, message skipped")
 
