@@ -1,87 +1,153 @@
-# MARP-Guide Architecture Overview
+# MARP-Guide
 
-## Overview
-MARP-Guide is a Retrieval-Augmented Generation (RAG) chat application for answering questions about Lancaster University's Manual of Academic Regulations and Procedures (MARP).
+A chatbot that answers questions about Lancaster University's
+[Manual of Academic Regulations and Procedures (MARP)](https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/).
 
-The system is planned as a microservice architecture with an Angular frontend, Spring Boot backend and separate Python services for document processing, embeddings, retrieval and LLM communication.
+We download the MARP PDFs, split them into small chunks, and store them in a vector database.
+When you ask a question, the most relevant chunks are found and passed to an LLM through OpenRouter.
+The LLM is told to answer only from those chunks and to cite each one as `[Title, p.N, URL]`.
 
-## Repository Structure
-```text
-MARP-Guide/
-├── frontend/               # Angular frontend
-├── backend/                # Spring Boot backend
-├── document-service/       # Planned: document processing
-├── embedding-service/      # Planned: embeddings and indexing
-├── retrieval-service/      # Planned: semantic retrieval
-├── llm-proxy/              # Planned: LLM communication
-├── docs/                   # Project documentation
-├── docker-compose.yml
-└── README.md
+The project is split into several small services that talk to each other over HTTP and RabbitMQ.
+
+## Running it
+
+You need Docker (with Docker Compose) and an OpenRouter API key.
+
+The services read the key from a `.env` file in the project root.
+If you don't have one yet, copy the template and put your key in it:
+
+```bash
+cp .env.example .env
 ```
 
-## Frontend
-### Technology
-Angular
-
-### Responsibilities
-- User interaction and chat interface
-- Sending requests to the backend
-- Displaying generated answers and citations
-- Displaying two LLM responses side-by-side
-- Accessing previous chats
-
-The frontend runs as a Docker container and communicates with the Spring Boot backend through HTTP/REST.
-
-## Backend
-### Technology
-Java / Spring Boot
-
-### Responsibilities
-- Exposing the REST API
-- Processing requests from the frontend
-- Coordinating other services
-- Managing chat history
-- Returning generated answers and citations
-
-### Backend Structure
-```text
-backend/
-└── src/main/java/com/example/backend/
-    ├── controller/
-    ├── service/
-    ├── repository/
-    ├── model/
-    ├── dto/
-    └── exception/
+```
+OPENROUTER_API_KEY=your-key-here
 ```
 
-- `controller/` - REST endpoints and HTTP request handling
-- `service/` - Application business logic
-- `repository/` - Database access
-- `model/` - Application data models and entities
-- `dto/` - API request and response objects
-- `exception/` - Custom exceptions and error handling
+Then start everything from the project root:
 
-### Backend Flow
-```text
-Controller → Service → Repository → Database
-```
-
-## Planned Services
-- `document-service/` - MARP document processing
-- `embedding-service/` - Chunking, embeddings and vector indexing
-- `retrieval-service/` - Semantic search and retrieval
-- `llm-proxy/` - Communication with the generative LLMs
-
-## Additional Features
-### Chat History Persistence
-Save and retrieve previous conversations.
-
-### Multi-Model Comparison
-Generate and display answers from two different LLMs side-by-side.
-
-## Deployment
-The frontend and backend are currently containerized and can be started together using Docker Compose:
 ```bash
 docker compose up --build
+```
+
+The first build is slow because the embedding service downloads PyTorch and the embedding model.
+Once it's up, open http://localhost:4200.
+
+On start-up the MARP PDFs are fetched and indexed automatically, which takes a few minutes.
+You can follow the progress with:
+
+```bash
+docker compose logs -f document-service embedding-service
+```
+
+To stop everything:
+
+```bash
+docker compose down       # keeps the chat history and the indexed chunks
+docker compose down -v    # also deletes the database and Qdrant volumes
+```
+
+### Ports
+
+| What | Where |
+|---|---|
+| Chat UI | http://localhost:4200 |
+| Backend API | http://localhost:8080 |
+| LLM proxy | http://localhost:8000 |
+| Document service | http://localhost:8001 |
+| Embedding service | http://localhost:8002 |
+| Retrieval service | http://localhost:8003 |
+| RabbitMQ management UI | http://localhost:15672 (login `guest` / `guest`) |
+| Qdrant dashboard | http://localhost:6333/dashboard |
+
+Each Python service has a `GET /health` endpoint and an interactive API page at `/docs`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user([User])
+    FE[Frontend<br/>Angular]
+    BE[Backend<br/>Spring Boot]
+    DB[(PostgreSQL)]
+    RS[Retrieval service]
+    ES[Embedding service]
+    DS[Document service]
+    Q[(Qdrant)]
+    MQ{{RabbitMQ}}
+    LP[LLM proxy]
+    OR[(OpenRouter)]
+    MARP[(MARP website)]
+
+    user --> FE
+    FE -- HTTP --> BE
+    BE --> DB
+    BE -- "POST /search" --> RS
+    BE -- "POST /llm/generate" --> LP
+    LP --> OR
+    RS -- "POST /embeddings/query" --> ES
+    RS --> Q
+    DS --> MARP
+    DS -- "document.discovered<br/>document.extracted" --> MQ
+    MQ -- "document.extracted" --> ES
+    ES --> Q
+    ES -- "chunks.indexed" --> MQ
+```
+
+| Service | What it does |
+|---|---|
+| frontend | Chat UI, list of past chats, model picker |
+| backend | The API the frontend uses. Stores chats, gets matching chunks, builds the prompt, calls the LLM proxy |
+| document-service | Finds and downloads the MARP PDFs, extracts the text page by page |
+| embedding-service | Chunks the text, creates embeddings, saves them in Qdrant |
+| retrieval-service | Returns the chunks closest to a question |
+| llm-proxy | Sends prompts to OpenRouter. The only service that holds the API key |
+
+## Tech stack
+
+| Part | Technology | Used for |
+|---|---|---|
+| Frontend | Angular 21, TypeScript, Nginx | The chat UI. Nginx serves the built app inside the container. |
+| Backend | Java 21, Spring Boot 4, Spring Data JPA, Maven | The main REST API, saving chats, building the RAG prompt |
+| Database | PostgreSQL 17 | Storing chats and messages |
+| Python services | Python (3.13 for document and embedding, 3.11 for retrieval and LLM proxy), FastAPI, Uvicorn | The document, embedding, retrieval and LLM proxy services |
+| HTTP clients | httpx (Python), Spring `RestClient` (Java) | Calls between services and to the MARP site and OpenRouter |
+| PDF processing | BeautifulSoup4, pypdf | Finding the PDF links on the MARP page, extracting text page by page |
+| Embeddings | sentence-transformers with `all-MiniLM-L6-v2` (384 dimensions), CPU-only PyTorch | Turning chunks and questions into vectors |
+| Vector database | Qdrant (cosine similarity) | Storing chunk vectors and finding the closest ones |
+| Messaging | RabbitMQ 4, `aio-pika` | Events between the document and embedding services |
+| LLM | OpenRouter free models: `nvidia/nemotron-3.5-super-vl:free`, `google/gemma-4-31b-it:free`, `xingchen-agi/xing4.0-29b-a4b:free` | Generating the answers |
+| Testing | pytest, JUnit | Python service tests, backend tests |
+| Deployment | Docker, Docker Compose | Building and running all services together |
+
+## Documentation
+
+- [Architecture](docs/architecture.md): how the services communicate, request flow, data stores, design decisions
+- [API](docs/api.md): every REST endpoint with request and response examples
+- [Events](docs/events.md): event schemas, example payloads and the event flow
+- [Chat history (Tier 1 feature)](docs/features/chat-history.md): design and Sprint 2 plan
+- [Multi-model council (Tier 2 feature)](docs/features/multi-model-council.md): design and Sprint 2 plan
+- [Backlog](docs/scrum/backlog.md), [sprint log](docs/scrum/sprint-log.md) and [retrospective](docs/scrum/retrospective.md)
+
+## Tests
+
+```bash
+docker compose exec document-service pytest
+docker compose exec embedding-service pytest
+```
+
+The backend tests run automatically in the `backend-tests` container on `docker compose up`.
+The backend only starts if they pass.
+
+## Project layout
+
+```text
+frontend/            Angular chat UI
+backend/             Spring Boot API
+document-service/    finds, downloads and extracts the MARP PDFs
+embedding-service/   chunking, embeddings and indexing into Qdrant
+retrieval-service/   /search endpoint
+llm-proxy/           OpenRouter gateway
+docker-compose.yml
+.env.example
 ```
