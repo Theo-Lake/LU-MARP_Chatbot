@@ -27,12 +27,10 @@ async def consume(embedder):
                     async with message.process(requeue=False):
                         event = json.loads(message.body)
                         chunks = event["chunks"]
-
-                        # Turn every chunk text into a vector (in a thread, so the API keeps working).
+                        
                         texts = [chunk["text"] for chunk in chunks]
                         vectors = await asyncio.to_thread(embedder.embed, texts) if texts else []
 
-                        # Add the vector to each chunk.
                         for chunk, vector in zip(chunks, vectors):
                             chunk["embedding"] = vector
 

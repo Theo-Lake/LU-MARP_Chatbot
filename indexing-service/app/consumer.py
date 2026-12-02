@@ -19,8 +19,6 @@ logger = logging.getLogger(__name__)
 async def index_event(event, store):
     # A document without text has no chunks, so there is nothing to save.
     if event.chunks:
-        # The vector size comes from the embedding service, so the collection
-        # can only be created once the first event arrives.
         await store.ensure_collection(event.dimension)
 
         chunks = [chunk.model_dump(exclude={"embedding"}) for chunk in event.chunks]
@@ -71,7 +69,6 @@ async def run_consumer():
     # Retry until RabbitMQ and Qdrant are reachable.
     while True:
         try:
-            # Check Qdrant first, so no message is read while it cannot be saved.
             await store.client.get_collections()
             logger.info("Indexer listening on queue %s", CHUNKS_EMBEDDED_QUEUE)
             await consume(store)
