@@ -1,0 +1,21 @@
+# ----- EXPLANATION -----
+# This file contains the Python dependencies required by the Chunking Service.
+#
+# The dependencies are installed inside the Docker container using:
+#     pip install --no-cache-dir -r requirements.txt
+#
+#
+# ----- FASTAPI -----
+# Used to create the REST API (the /health endpoint) for the Chunking Service.
+fastapi
+
+
+# ----- UVICORN -----
+# ASGI server used to run the FastAPI application on port 8004.
+uvicorn
+
+
+# ----- AIO-PIKA -----
+# Used to read the document.extracted events from RabbitMQ
+# and to send the document.chunked events.
+aio-pika
