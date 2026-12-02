@@ -35,11 +35,7 @@ pytest
 httpx
 
 
-# ----- QDRANT-CLIENT -----
-# Used to save the embeddings in the Qdrant vector database.
-qdrant-client
-
-
 # ----- AIO-PIKA -----
-# Used to read the document.extracted events from RabbitMQ.
+# Used to read the document.chunked events from RabbitMQ
+# and to send the chunks.embedded events.
 aio-pika
