@@ -130,13 +130,9 @@ services:
     environment:
       INDEXING_ENABLED: "true"
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      QDRANT_URL: http://qdrant:6333
     depends_on:
       rabbitmq:
         condition: service_healthy
-      qdrant:
-        condition: service_started
-
     ports:
       - "8002:8002"
     healthcheck:
@@ -151,6 +147,50 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    networks:
+      - chatbot-network
+
+  chunking-service:
+    build:
+      context: ./chunking-service
+    container_name: LU-MARP_CHATBOT-chunking-service
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8004:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - chatbot-network
+
+  
+  indexing-service:
+    build:
+      context: ./indexing-service
+    container_name: LU-MARP_CHATBOT-indexing-service
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    ports:
+      - "8005:8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     networks:
       - chatbot-network
 
