@@ -19,3 +19,8 @@ uvicorn
 # Used to read the document.extracted events from RabbitMQ
 # and to send the document.chunked events.
 aio-pika
+
+
+# ----- PYTEST -----
+# Used to run the automated tests for the Chunking Service.
+pytest
