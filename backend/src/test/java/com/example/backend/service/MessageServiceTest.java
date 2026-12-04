@@ -1,22 +1,38 @@
 package com.example.backend.service;
 
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.backend.client.LLmProxyClient;
 import com.example.backend.client.RetrievalClient;
+import com.example.backend.dto.LLMproxy.CreateLLMproxyRequest;
+import com.example.backend.dto.message.MessageResponse;
 import com.example.backend.model.Chat;
 import com.example.backend.model.Message;
+import com.example.backend.model.MessageRole;
+import com.example.backend.model.ProxyMessage;
 import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
 import static com.example.backend.support.TestData.chat;
+import static com.example.backend.support.TestData.llmResponse;
+import static com.example.backend.support.TestData.messageRequest;
+import static com.example.backend.support.TestData.searchResponse;
+import static com.example.backend.support.TestData.searchResult;
 
 @ExtendWith(MockitoExtension.class)
 public class MessageServiceTest {
@@ -26,7 +42,7 @@ public class MessageServiceTest {
     // Since messageService uses each one of these, @mock, creates a "fake" test double of these to test the service
     @Mock private MessageRepository messageRepository;
     @Mock private ChatRepository chatRepository;
-    @Mock private LLmProxyClient lLmProxyClient;
+    @Mock private LLmProxyClient llmProxyClient;
     @Mock private RetrievalClient retrievalClient;
 
     // Injecting the mocks into the REAL service.
@@ -45,17 +61,53 @@ public class MessageServiceTest {
 
     @Test 
     void getAllmessages_chatDoesntExist_404(){
+        //Creates mock situation where fake repository return that chat1 doesnt exist.
+        when(chatRepository.findById(CHAT_ID)).thenReturn(Optional.empty());
 
+        assertThatExceptionOfType(ResponseStatusException.class)
+        .isThrownBy(() -> messageService.getAllMessages(CHAT_ID))
+        .satisfies(e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+
+        // verifies that no real method was called on fake message repository
+        verifyNoInteractions(messageRepository);
     }
 
     @Test 
      void createMessage_withChunks_sendsToLlm(){
+        stubExistingChat(); //creating fake chat
 
-     }
+        // Setting up the chat history as empty
+        when(messageRepository.findByChatIdOrderByCreatedAtAsc(CHAT_ID)).thenReturn(List.of());
 
-     @Test 
-     void createMessage_zeroChunks_returnsNoSourceFound(){
+        List<MessageResponse> result = messageService.createMessage(CHAT_ID, messageRequest("How much of my grade do i lose if i am very late?", "TestModel"));
 
-     }
+        // Fake retrieval client response
+        when(retrievalClient.search(any())).thenReturn(searchResponse(
+            searchResult("Handbook", 3, "https://marp/handbook", "Late work loses 10%")
+        ));
+
+        // Fake LLM answers
+        when(llmProxyClient.generate(any())).thenReturn(llmResponse("You lose 10% of your grade.", "TestModel"));
+
+        // Asserting that the result of creating a message has the user's question AND llms answer.
+        assertThat(result).hasSize(2);
+
+        // creates empty net to capture a createLLmproxyRequest, which is the object the service sends to llm (for context)
+        ArgumentCaptor<CreateLLMproxyRequest> captor = ArgumentCaptor.forClass(CreateLLMproxyRequest.class);
+     
+        //Catching citations that live in the PROMPT not in the result or llm, and verifies that generate was called.
+        verify(llmProxyClient).generate(captor.capture());
+
+        //getting the value
+        ProxyMessage systemMessage = captor.getValue().getMessages().get(0);
+
+        // checking if the system message is not the user message.
+        assertThat(systemMessage.getRole()).isEqualTo(MessageRole.system);
+
+        // asserting that the fake retrieval returned the correct fake passage.
+        assertThat(systemMessage.getContent()).contains("[Handbook, p.3, https://marp/handbook]");
+    
+    }
+
 
 }
