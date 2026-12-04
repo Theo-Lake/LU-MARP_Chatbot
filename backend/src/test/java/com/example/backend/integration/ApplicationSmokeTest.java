@@ -73,3 +73,5 @@ class ApplicationSmokeTest {
 	}
 
 }
+
+//TODO add more integration end to end tests.
