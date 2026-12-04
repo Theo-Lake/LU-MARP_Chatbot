@@ -17,14 +17,14 @@ import com.example.backend.dto.LLMproxy.LLMproxyResponse;
 import com.example.backend.dto.message.CreateMessageRequest;
 import com.example.backend.dto.message.MessageResponse;
 import com.example.backend.dto.retrieval.CreateSearchRequest;
+import com.example.backend.dto.retrieval.SearchResponse;
+import com.example.backend.dto.retrieval.SearchResult;
 import com.example.backend.model.Chat;
 import com.example.backend.model.Message;
 import com.example.backend.model.MessageRole;
 import com.example.backend.model.ProxyMessage;
 import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
-import com.example.backend.dto.retrieval.SearchResult;
-import com.example.backend.dto.retrieval.SearchResponse;
 
 @Service
 public class MessageService {
