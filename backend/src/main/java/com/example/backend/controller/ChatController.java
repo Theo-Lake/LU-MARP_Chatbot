@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.backend.dto.chat.ChatResponse;
 import com.example.backend.dto.chat.CreateChatRequest;
+import com.example.backend.dto.chat.GenerateTitleRequest;
 import com.example.backend.model.Chat;
 import com.example.backend.service.ChatService;
 
@@ -50,6 +51,14 @@ public class ChatController {
             @RequestBody CreateChatRequest request) {
         return ResponseEntity.ok(
                 chatService.updateChatById(id, request));
+    }
+
+    @PostMapping("/{id}/title")
+    public ResponseEntity<ChatResponse> generateTitle(
+            @PathVariable Long id,
+            @RequestBody GenerateTitleRequest request) {
+        return ResponseEntity.ok(
+                chatService.generateTitle(id, request));
     }
 
     @PostMapping

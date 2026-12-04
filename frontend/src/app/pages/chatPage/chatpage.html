@@ -3,7 +3,7 @@
     <div class="sidebar-header">
       <h2 class="sidebar-title">Conversations</h2>
       <app-icon-button
-        [icon]="sidebarOpen ? 'X' : '→'"
+        [icon]="sidebarOpen ? '←' : '→'"
         [ariaLabel]="sidebarOpen ? 'Close sidebar' : 'Open sidebar'"
         (clicked)="toggleSidebar()"
       />
@@ -19,13 +19,14 @@
           >
             <label class="sr-only" for="new-conversation-title">New conversation name</label>
             <input
+              #newConversationInput
               id="new-conversation-title"
               class="new-conversation-input"
               type="text"
               placeholder="Name this conversation"
               [(ngModel)]="newConversationTitle"
               name="newConversationTitle"
-              autofocus
+              (keydown.escape)="cancelNewConversation()"
             />
           </form>
         }
@@ -36,17 +37,17 @@
             [active]="selectedConversation() === conversation.id"
             (selected)="selectConversation(conversation.id)"
             (deleted)="deleteConversation(conversation.id)"
+            (renamed)="renameConversation(conversation.id, $event)"
           />
         }
       </nav>
       <div class="model-controls">
         <app-model-selector
           [open]="modelSelectorOpen"
-          [selectedModel]="selectedModel"
-          (modelSelected)="selectModel($event)"
+          (modelSelected)="closeModelSelector()"
         />
         <app-button
-          [text]="selectedModelLabel"
+          [text]="modelStore.selectedLabel()"
           (clicked)="modelSelectorOpen = !modelSelectorOpen"
         />
       </div>
@@ -67,7 +68,7 @@
         <app-message-list [messages]="messages()" [isLoading]="isLoading()" />
       }
 
-      <app-chat-input (messageSent)="sendMessage($event)" />
+      <app-chat-input [busy]="isLoading()" (messageSent)="sendMessage($event)" />
     </main>
   </div>
 </div>

@@ -1,31 +1,47 @@
-// todo add functionality
-
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-
-export interface ModelOption {
-  label: string;
-  id: string;
-}
-
-export const MODEL_OPTIONS: ModelOption[] = [
-  { label: 'Nemotron 3.5 Super VL', id: 'nvidia/nemotron-3.5-super-vl:free' },
-  { label: 'Gemma 4 31B', id: 'google/gemma-4-31b-it:free' },
-  { label: 'GeXing4.0 29B A4B', id: 'xingchen-agi/xing4.0-29b-a4b:free' },
-];
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { COUNCIL_ID, ModelStore } from '../../services/modelStore';
 
 @Component({
   selector: 'app-model-selector',
+  imports: [FormsModule],
   templateUrl: './modelSelector.html',
   styleUrl: './modelSelector.css',
 })
 export class ModelSelector {
+  readonly store = inject(ModelStore);
+  readonly councilId = COUNCIL_ID;
+
   @Input() open = false;
-  @Input() selectedModel = 'google/gemma-4-31b-it:free';
   @Output() modelSelected = new EventEmitter<string>();
 
-  readonly models = MODEL_OPTIONS;
+  customModelId = '';
+  error = '';
 
   selectModel(model: string): void {
-    this.modelSelected.emit(model);
+    this.store.select(model);
+    // Keep the menu open for the council, so its members can be picked straight away.
+    if (model !== COUNCIL_ID) {
+      this.modelSelected.emit(model);
+    }
+  }
+
+  addCustomModel(): void {
+    if (!this.customModelId.trim()) {
+      return;
+    }
+    const error = this.store.add(this.customModelId);
+    if (error) {
+      this.error = error;
+      return;
+    }
+    const id = this.customModelId.trim();
+    this.customModelId = '';
+    this.error = '';
+    this.modelSelected.emit(id);
+  }
+
+  removeCustomModel(id: string): void {
+    this.store.remove(id);
   }
 }

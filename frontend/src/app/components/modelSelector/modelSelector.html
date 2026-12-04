@@ -1,18 +1,78 @@
 @if (open) {
-  <div class="model-menu" role="listbox" aria-label="Choose an AI model">
-    @for (model of models; track model.id) {
+  <div class="model-menu">
+    <div class="model-council">
       <button
-        class="model-option"
-        [class.model-option--selected]="model.id === selectedModel"
+        class="model-option model-option--council"
+        [class.model-option--selected]="store.isCouncil()"
         type="button"
-        role="option"
-        [attr.aria-selected]="model.id === selectedModel"
-        (click)="selectModel(model.id)"
+        [attr.aria-pressed]="store.isCouncil()"
+        (click)="selectModel(councilId)"
       >
-        {{ model.label }}
+        <span class="model-council-name">AI Council</span>
+        <span class="model-council-hint">Several models answer, the best is picked</span>
       </button>
-    }
+
+      @if (store.isCouncil()) {
+        <fieldset class="council-members">
+          <legend class="council-members-title">Council members</legend>
+          @for (model of store.models(); track model.id) {
+            <label class="council-member">
+              <input
+                type="checkbox"
+                [checked]="store.isCouncilMember(model.id)"
+                [disabled]="!store.canRemoveCouncilMember(model.id)"
+                (change)="store.toggleCouncilMember(model.id)"
+              />
+              <span>{{ model.label }}</span>
+            </label>
+          }
+        </fieldset>
+      }
+    </div>
+
+    <div class="model-list" role="listbox" aria-label="Choose an AI model">
+      @for (model of store.models(); track model.id) {
+        <div class="model-row">
+          <button
+            class="model-option"
+            [class.model-option--selected]="model.id === store.selected()"
+            type="button"
+            role="option"
+            [attr.aria-selected]="model.id === store.selected()"
+            (click)="selectModel(model.id)"
+          >
+            {{ model.label }}
+          </button>
+          @if (model.custom) {
+            <button
+              class="model-remove"
+              type="button"
+              [attr.aria-label]="'Remove ' + model.label"
+              (click)="removeCustomModel(model.id)"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <form class="model-add" (submit)="$event.preventDefault(); addCustomModel()">
+      <label class="sr-only" for="custom-model-id">Add an OpenRouter model ID</label>
+      <input
+        id="custom-model-id"
+        class="model-add-input"
+        type="text"
+        placeholder="Add OpenRouter model ID"
+        autocomplete="off"
+        spellcheck="false"
+        [(ngModel)]="customModelId"
+        (ngModelChange)="error = ''"
+        name="customModelId"
+      />
+      @if (error) {
+        <p class="model-add-error" role="alert">{{ error }}</p>
+      }
+    </form>
   </div>
 }
-
-<!--TODO Make it so any model can be inputted from openrouter -->

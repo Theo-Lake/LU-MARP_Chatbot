@@ -21,6 +21,9 @@ export class ChatService {
   updateChat(id: number, request: CreateChatRequest) {
     return this.http.put<ChatResponse>(`${this.baseUrl}/${id}`, request);
   }
+  generateTitle(id: number, model: string) {
+    return this.http.post<ChatResponse>(`${this.baseUrl}/${id}/title`, { model });
+  }
   deleteChat(id: number) {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

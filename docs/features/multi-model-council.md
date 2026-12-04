@@ -46,7 +46,8 @@ flowchart LR
 
 - **llm-proxy:** gets the council logic. It already has a TODO for this in `main.py`. The proxy already holds the OpenRouter key and already makes the model calls, so all LLM work stays in one service.
 - **backend:** `MessageService` calls the council endpoint instead of `POST /llm/generate`. Building the prompt with the MARP passages doesn't change.
-- **frontend, retrieval, embedding, document services:** no change.
+- **frontend:** an "AI Council" option in the model menu, with checkboxes to pick at least 2 member models. Done (see Backend below for what it sends).
+- **retrieval, embedding, document services:** no change.
 
 ## Interfaces
 
@@ -80,8 +81,21 @@ Because the response shape is the same, the backend only needs to change which e
 
 ### Backend
 
-`POST /api/chats/{chatId}/messages` keeps the same request and response.
+`POST /api/chats/{chatId}/messages` keeps the same response.
 The saved assistant message stores the model that wrote the chosen answer in its existing `model` field.
+
+When the user picks the council, the frontend already sends `model: "council"` and the chosen members in a new `models` field:
+
+```json
+{
+  "content": "How long do I have to appeal after my exam?",
+  "model": "council",
+  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"]
+}
+```
+
+To do on the backend: add `models` to `CreateMessageRequest`, and when `model` is `"council"`, call `POST /llm/council` with those models.
+Until then the backend ignores `models` and sends `"council"` to OpenRouter as a model name, which fails, and the chat shows an error.
 
 ### Events
 
