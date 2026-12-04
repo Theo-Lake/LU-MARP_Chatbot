@@ -2,6 +2,7 @@
 
 import { Component, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AddDocuments } from '../../components/addDocuments/addDocuments';
 import { Button } from '../../components/button/button';
 import { ChatInput } from '../../components/chatInput/chatInput';
 import { IconButton } from '../../components/iconButton/iconButton';
@@ -19,7 +20,7 @@ const NEW_CHAT_TITLE = 'New chat';
 
 @Component({
   selector: 'app-chat-page',
-  imports: [Button, ChatInput, FormsModule, IconButton, MessageList, ModelSelector, PastConvo],
+  imports: [AddDocuments, Button, ChatInput, FormsModule, IconButton, MessageList, ModelSelector, PastConvo],
   templateUrl: './chatpage.html',
   styleUrl: './chatpage.css',
 })

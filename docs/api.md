@@ -1,7 +1,7 @@
 # API
 
-All services use JSON over HTTP. The frontend only talks to the backend; the other APIs are called between services inside the Docker network.
-Nothing needs authentication, and the backend only accepts CORS requests from `http://localhost:4200`.
+All services use JSON over HTTP. The frontend talks to the backend, and to the document-service to add documents; the other APIs are called between services inside the Docker network.
+Nothing needs authentication, and the backend and document-service only accept CORS requests from `http://localhost:4200`.
 The Python services also have an interactive API page at `/docs` (e.g. http://localhost:8003/docs).
 
 | Service | Inside Docker | From your machine | Called by |
@@ -10,7 +10,7 @@ The Python services also have an interactive API page at `/docs` (e.g. http://lo
 | retrieval-service | `http://retrieval-service:8003` | http://localhost:8003 | backend |
 | llm-proxy | `http://llmproxy:8000` | http://localhost:8000 | backend |
 | embedding-service | `http://embedding-service:8002` | http://localhost:8002 | retrieval-service |
-| document-service | `http://document-service:8001` | http://localhost:8001 | – (runs on start-up) |
+| document-service | `http://document-service:8001` | http://localhost:8001 | frontend (adding documents); also runs on start-up |
 
 The examples are real responses from our system. Long texts and vectors are shortened, and `…/marp/` stands for
 `https://www.lancaster.ac.uk/media/lancaster-university/content-assets/documents/student-based-services/asq/marp/`.
@@ -24,6 +24,7 @@ The examples are real responses from our system. Long texts and vectors are shor
 | `GET /api/chats/{id}` | – | `200`, the chat (without messages) | `500` if missing* |
 | `PUT /api/chats/{id}` | `{"title": "..."}` | `200`, the renamed chat | `500` if missing* |
 | `DELETE /api/chats/{id}` | – | `204`, chat and its messages deleted | `500` if missing* |
+| `POST /api/chats/{id}/title` | `{"model": "..."}` | `200`, the chat with an AI-written title | `404` if missing, `502` if the LLM fails |
 | `GET /api/chats/{chatId}/messages` | – | `200`, messages oldest first | `404` if missing |
 | `POST /api/chats/{chatId}/messages` | `{"content", "model"}` | `201`, question + answer | `404` if missing, `500` if the LLM fails |
 
@@ -165,11 +166,32 @@ If OpenRouter times out (60 s), returns an error or can't be reached, the proxy 
 
 ### `POST /documents/ingest`
 
-Runs the ingestion again: finds the PDF links on the MARP page, downloads and extracts the PDFs, and publishes the events in [events.md](events.md).
-It also runs automatically on start-up. No body is needed, and it only returns when everything is done.
+Ingests the PDFs at a URL: downloads and extracts them, and publishes the events in [events.md](events.md).
+It only returns when everything is done.
 
-The response has `documents` (every extracted document, same shape as in `DocumentExtracted`) and `failed` (`title`, `url`, `error` for each failed download).
-It contains the full text of every PDF, so it's large.
+The body is optional:
+
+```json
+{ "url": "https://www.example.ac.uk/policies/" }
+```
+
+- A URL that points straight at a PDF ingests that one PDF. Its title comes from the file name.
+- A URL of a web page ingests every PDF linked on that page.
+- With no body, it uses the MARP page. This is what runs automatically on start-up.
+
+The response has `documents` (every extracted document, same shape as in `DocumentExtracted`) and `failed` (`title`, `url`, `error` for each PDF that couldn't be downloaded or read).
+It contains the full text of every PDF, so it can be large.
+It returns `400` with a `detail` message if the URL isn't `http(s)://`, can't be opened, or has no PDF links.
+
+### `POST /documents/upload`
+
+Ingests PDFs uploaded from the user's computer, as `multipart/form-data` with one or more `files` fields.
+Each file is saved in the `document-uploads` volume and cited with a link to `GET /documents/files/{name}`, so citations still open the PDF.
+Same response as `/documents/ingest`. Files that aren't PDFs or are over 50 MB (`MAX_UPLOAD_MB`) are listed in `failed`; if none are usable it returns `400`.
+
+### `GET /documents/files/{name}`
+
+Returns an uploaded PDF. `404` if it doesn't exist.
 
 ## Health checks
 

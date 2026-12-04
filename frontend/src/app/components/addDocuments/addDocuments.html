@@ -1,0 +1,41 @@
+@if (open) {
+  <div class="docs-panel">
+    <form class="docs-url" (submit)="$event.preventDefault(); addUrl()">
+      <label class="docs-label" for="docs-url-input">Add from a link</label>
+      <input
+        id="docs-url-input"
+        class="docs-input"
+        type="url"
+        placeholder="PDF link or page with PDFs"
+        autocomplete="off"
+        spellcheck="false"
+        [(ngModel)]="url"
+        name="url"
+        [disabled]="busy"
+      />
+    </form>
+
+    <label class="docs-upload" [class.docs-upload--disabled]="busy">
+      <input
+        #fileInput
+        class="sr-only"
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+        [disabled]="busy"
+        (change)="upload(fileInput)"
+      />
+      Upload PDFs from your computer
+    </label>
+
+    @if (status(); as s) {
+      <p class="docs-status docs-status--{{ s.kind }}" [attr.role]="s.kind === 'error' ? 'alert' : 'status'">
+        {{ s.text }}
+      </p>
+    }
+  </div>
+}
+
+<button class="docs-toggle" type="button" [attr.aria-expanded]="open" (click)="toggle()">
+  {{ open ? 'Close documents' : '+ Add documents' }}
+</button>

@@ -4,9 +4,8 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 
 
+# The default source, ingested on start-up. Other URLs and uploaded PDFs are added through the API (see main.py).
 URL = "https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/"
-
-#TODO make URL dynamic and inputs dynamic 
 
 async def fetch_html(url):
     async with httpx.AsyncClient(
