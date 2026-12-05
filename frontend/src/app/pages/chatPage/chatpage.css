@@ -5,7 +5,7 @@
 
 .page {
   display: flex;
-  min-height: 100dvh;
+  height: 100dvh; /* exactly one screen tall: only the messages scroll, not the page */
   background: var(--bg-base);
 }
 
@@ -57,9 +57,11 @@
 
 .conversation-history {
   display: flex;
+  min-height: 0;
   flex-direction: column;
   gap: 0.25rem;
   margin-top: 1.25rem;
+  overflow-y: auto; /* a long list of chats scrolls inside the sidebar */
 }
 
 .new-conversation-form {
@@ -152,12 +154,14 @@
 app-message-list {
   display: block;
   min-width: 0;
+  min-height: 0; /* lets the list shrink so its own scrollbar is used */
   flex: 1;
 }
 
 @media (max-width: 600px) {
   .page {
     display: block;
+    height: auto;
   }
 
   .sidebar {
