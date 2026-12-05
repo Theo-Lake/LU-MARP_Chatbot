@@ -1,0 +1,29 @@
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import Document
+
+URL = "https://www.lancaster.ac.uk/media/RPL.pdf"
+MARP_PAGE = '<a href="/media/RPL.pdf">Recognition of Prior Learning</a>'
+
+
+# DOC-2 (Integration): ingesting sends a document.discovered and a document.extracted event.
+# The MARP site, the download and the PDF reader are stubs, RabbitMQ is a mock.
+def test_ingest_publishes_events():
+    pdf = {"title": "Recognition of Prior Learning", "url": URL, "content": b"%PDF"}
+    document = Document(title="Recognition of Prior Learning", url=URL, published=None, pages=[])
+
+    with (
+        patch("app.main.fetch_html", AsyncMock(return_value=MARP_PAGE)),
+        patch("app.main.download_all", AsyncMock(return_value=([pdf], []))),
+        patch("app.main.extract_pdf", return_value=document),
+        patch("app.main.publish_events", AsyncMock()) as publish_events,
+    ):
+        response = TestClient(app).post("/documents/ingest")
+
+    assert response.status_code == 200
+
+    queues = [call.args[0] for call in publish_events.await_args_list]
+    assert queues == ["document.discovered", "document.extracted"]
