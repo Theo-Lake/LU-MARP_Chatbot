@@ -1,8 +1,11 @@
-package com.example.backend.controller;
+package com.example.backend.unit.controller;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import static com.example.backend.unit.support.TestData.chat;
+import static com.example.backend.unit.support.TestData.message;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -12,9 +15,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import com.example.backend.controller.MessageController;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,8 +27,6 @@ import com.example.backend.dto.message.MessageResponse;
 import com.example.backend.model.Chat;
 import com.example.backend.model.MessageRole;
 import com.example.backend.service.MessageService;
-import static com.example.backend.support.TestData.chat;
-import static com.example.backend.support.TestData.message;
 
 @WebMvcTest(MessageController.class)
 public class MessageControllerTest {
