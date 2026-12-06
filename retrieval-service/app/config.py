@@ -1,10 +1,6 @@
 import os
 
-EMBEDDING_SERVICE_URL=os.getenv("EMBEDDING_SERVICE_URL")
-if not EMBEDDING_SERVICE_URL:
-    raise RuntimeError("EMBEDDING_SERVICE_URL not found")
-QDRANT_URL= os.getenv("QDRANT_URL")
-if not QDRANT_URL:
-    raise RuntimeError("QDRANT_URL not found")
-COLLECTION_NAME="marp_chunks"
-
+# Defaults are for running the service locally. Docker Compose sets the container names.
+EMBEDDING_SERVICE_URL = os.getenv("EMBEDDING_SERVICE_URL", "http://localhost:8002")
+QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
+COLLECTION_NAME = "marp_chunks"

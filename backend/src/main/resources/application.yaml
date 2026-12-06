@@ -3,7 +3,7 @@ spring:
     name: backend
 
   datasource:
-    url: jdbc:postgresql://database:5432/chatbot
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/chatbot}
     driver-class-name: org.postgresql.Driver
     username: db
     password: db
@@ -11,3 +11,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+app:
+  llm-proxy-url: ${LLM_PROXY_URL:http://localhost:8000}
+  retrieval-url: ${RETRIEVAL_SERVICE_URL:http://localhost:8003}
+  cors-allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}

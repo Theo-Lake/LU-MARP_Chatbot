@@ -32,6 +32,8 @@ services:
       target: test
     container_name: LU-MARP_CHATBOT-backend-tests
     command: ["./mvnw", "test"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://database:5432/chatbot}
     depends_on:
       database:
         condition: service_healthy
@@ -42,6 +44,11 @@ services:
     build:
       context: ./backend
     container_name: LU-MARP_CHATBOT-backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://database:5432/chatbot}
+      LLM_PROXY_URL: ${LLM_PROXY_URL:-http://llmproxy:8000}
+      RETRIEVAL_SERVICE_URL: ${RETRIEVAL_SERVICE_URL:-http://retrieval-service:8003}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:4200}
     ports:
       - "8080:8080"
     depends_on:
@@ -114,7 +121,7 @@ services:
       context: ./document-service
     container_name: LU-MARP_CHATBOT-document-service
     environment:
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -129,7 +136,7 @@ services:
     container_name: LU-MARP_CHATBOT-embedding-service
     environment:
       INDEXING_ENABLED: "true"
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -155,7 +162,7 @@ services:
       context: ./chunking-service
     container_name: LU-MARP_CHATBOT-chunking-service
     environment:
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -176,8 +183,8 @@ services:
       context: ./indexing-service
     container_name: LU-MARP_CHATBOT-indexing-service
     environment:
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      QDRANT_URL: http://qdrant:6333
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -199,8 +206,8 @@ services:
       context: ./retrieval-service
     container_name: LU-MARP_CHATBOT-retrieval-service
     environment:
-      EMBEDDING_SERVICE_URL: http://embedding-service:8002
-      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_SERVICE_URL: ${EMBEDDING_SERVICE_URL:-http://embedding-service:8002}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
     depends_on:
       embedding-service:
         condition: service_healthy
