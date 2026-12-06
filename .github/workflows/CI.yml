@@ -40,13 +40,11 @@ jobs:
           java-version: 21
           cache: maven
       - run: ./mvnw test
-      - run: ./mvnw integration-test #TODO check if this is correct.
-#TODO add the health check to the services here, if the health check isnt OK, it doesnt pass
 
   python-services:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false #TODO TURN THIS OFF WHEN ALL TESTS HAVE BEEN MADE.
+      fail-fast: false #TODO TURN THIS TRUE WHEN ALL TESTS HAVE BEEN MADE.
       matrix:
         service: [document-service, embedding-service, chunking-service, indexing-service, llm-proxy, retrieval-service]
     defaults:
@@ -54,14 +52,16 @@ jobs:
         working-directory: ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
+      # Each "if" skips its step when the service has no test files yet.
+      # TODO remove the three "if" lines after all tests have been implemented.
       - uses: actions/setup-python@v5
+        if: hashFiles(format('{0}/tests/**/test_*.py', matrix.service)) != ''
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt pytest
+        if: hashFiles(format('{0}/tests/**/test_*.py', matrix.service)) != ''
       - run: python -m pytest
-      - run: python -m pytest --integration #TODO check if this is correct.
-      - run: curl -s http://localhost:8080/health | grep "OK" 
-      #TODO add the health check to the services here, if the health check isnt OK, it doesnt pass
+        if: hashFiles(format('{0}/tests/**/test_*.py', matrix.service)) != ''
 
   frontend:
     runs-on: ubuntu-latest
@@ -77,17 +77,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: curl -s http://localhost:3000/health | grep "OK" #TODO wrong port
 
-#TODO add the health check to the services here, if the health check isnt OK, it doesnt pass
+      #TODO add the frontend tests here later.
+
 
   docker-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose build
-      - run: curl -s http://localhost:8080/health | grep "OK" #TODO wrong port
-
-#TODO add the health check to the services here, if the health check isnt OK, it doesnt pass
-
-# ADD INTEGRATION TEST, ALSO THE MATRIX WILL BREAK FIX THAT
+      - run: docker compose up --build --wait
