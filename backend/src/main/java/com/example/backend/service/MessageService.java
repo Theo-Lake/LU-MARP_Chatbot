@@ -97,6 +97,15 @@ public class MessageService {
         return answers;
     }
 
+    public MessageResponse chooseAnswer(Long chatId, CreateMessageRequest request){
+        Chat chat = chatRepository.findById(chatId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        
+        Message choice = messageRepository.save(new Message(request.getContent(), chat, MessageRole.assistant, request.getModel()));
+
+        return new MessageResponse(choice);
+    }
+
     // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.
     private List<ProxyMessage> buildPrompt(Long chatId, String question) {
 
