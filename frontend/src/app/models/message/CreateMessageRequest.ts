@@ -1,4 +1,5 @@
 export interface CreateMessageRequest {
   content: string;
-  model: string;
+  model?: string;
+  models?: string[];
 }
