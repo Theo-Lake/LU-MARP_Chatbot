@@ -15,6 +15,7 @@ import com.example.backend.client.RetrievalClient;
 import com.example.backend.dto.LLMproxy.CreateLLMproxyRequest;
 import com.example.backend.dto.LLMproxy.LLMproxyResponse;
 import com.example.backend.dto.message.CreateMessageRequest;
+import com.example.backend.dto.LLMproxy.CreateCouncilRequest;
 import com.example.backend.dto.message.MessageResponse;
 import com.example.backend.dto.retrieval.CreateSearchRequest;
 import com.example.backend.model.Chat;
@@ -62,9 +63,55 @@ public class MessageService {
         Message messageUser = messageRepository
                 .save(new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
 
+        List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
+
+        CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
+        proxyRequest.setMessages(proxyMessages);
+        proxyRequest.setModel(request.getModel());
+        LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
+        log.info("Chat {}: answered by {}", chatId, response.getModel());
+        Message messageAssistant = messageRepository
+                .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
+
+        return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
+    }
+
+    // Asks 2 models the same question. The answers are NOT saved: the user picks one first.
+    public List<LLMproxyResponse> askCouncil(Long chatId, CreateMessageRequest request) {
+
+        List<String> models = request.getModels();
+        if (models == null || models.isEmpty() || models.size() > 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose 1 or 2 models for the council");
+        }
+
+        Chat chat = chatRepository.findById(chatId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
+
+        CreateCouncilRequest councilRequest = new CreateCouncilRequest();
+        councilRequest.setMessages(buildPrompt(chatId, request.getContent()));
+        councilRequest.setModels(models);
+        List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
+        log.info("Chat {}: council of {} models answered", chatId, answers.size());
+
+        return answers;
+    }
+
+    public MessageResponse chooseAnswer(Long chatId, CreateMessageRequest request){
+        Chat chat = chatRepository.findById(chatId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        
+        Message choice = messageRepository.save(new Message(request.getContent(), chat, MessageRole.assistant, request.getModel()));
+
+        return new MessageResponse(choice);
+    }
+
+    // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.
+    private List<ProxyMessage> buildPrompt(Long chatId, String question) {
+
         List<SearchResult> results;
         try {
-            SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(request.getContent(), 5));
+            SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(question, 5));
             results = searchResponse.getResults();
         } catch (RestClientException e) {
             log.warn("Retrieval failed, answering without MARP context: {}", e.getMessage());
@@ -112,15 +159,7 @@ public class MessageService {
         // instead of just creating a new data type and adding a new data structure,
         // cost is time and space complexity. Of course in this s
 
-        CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
-        proxyRequest.setMessages(proxyMessages);
-        proxyRequest.setModel(request.getModel());
-        LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
-        log.info("Chat {}: {} chunks retrieved, answered by {}", chatId, results == null ? 0 : results.size(), response.getModel());
-        Message messageAssistant = messageRepository
-                .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
-
-        return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
+        log.info("Chat {}: {} chunks retrieved", chatId, results == null ? 0 : results.size());
+        return proxyMessages;
     }
-
 }
