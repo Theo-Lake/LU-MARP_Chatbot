@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { DocumentSourceService, IngestResult } from '../../services/documentSourceService';
+import { AddedDocument, DocumentSourceService, IngestResult } from '../../services/documentSourceService';
 
 type Status = { kind: 'working' | 'done' | 'error'; text: string };
 
@@ -18,6 +18,7 @@ export class AddDocuments {
   open = false;
   url = '';
   status = signal<Status | null>(null);
+  added = signal<AddedDocument[]>([]); // names shown in the panel
 
   get busy(): boolean {
     return this.status()?.kind === 'working';
@@ -25,6 +26,17 @@ export class AddDocuments {
 
   toggle(): void {
     this.open = !this.open;
+    if (this.open) {
+      this.loadAdded();
+    }
+  }
+
+  // Asks the document-service which documents have been added. If it isn't reachable, the list stays empty.
+  private loadAdded(): void {
+    this.sources.listAdded().subscribe({
+      next: (documents) => this.added.set(documents),
+      error: () => this.added.set([]),
+    });
   }
 
   addUrl(): void {
@@ -67,6 +79,7 @@ export class AddDocuments {
     // The embedding service indexes them in the background after this returns.
     text += added === 1 ? ' It can take a minute before answers use it.' : ' It can take a minute before answers use them.';
     this.status.set({ kind: 'done', text });
+    this.loadAdded(); // so the new documents appear in the list
   }
 
   private showError(err: HttpErrorResponse): void {

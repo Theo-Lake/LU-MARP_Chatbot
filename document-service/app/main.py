@@ -9,8 +9,8 @@ from fastapi.responses import FileResponse
 from app.discovery import URL
 from app.events import DOCUMENT_DISCOVERED_QUEUE, DOCUMENT_EXTRACTED_QUEUE, publish_events
 from app.extractor import extract_pdf
-from app.models import DocumentDiscovered, DocumentExtracted, IngestRequest, IngestResponse
-from app.sources import SourceError, collect_from_url, save_upload, uploaded_file_path
+from app.models import AddedDocument, DocumentDiscovered, DocumentExtracted, IngestRequest, IngestResponse
+from app.sources import SourceError, collect_from_url, load_added, remember_added, save_upload, uploaded_file_path
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -86,7 +86,10 @@ async def ingest_documents(request: IngestRequest | None = None):
         raise HTTPException(status_code=400, detail=str(e))
 
     logger.info("From %s: downloaded %s PDFs, %s failed", url, len(downloaded), len(failed))
-    return await process(downloaded, failed)
+    result = await process(downloaded, failed)
+    if request and request.url:  # added by a user, not the MARP start-up ingestion
+        remember_added(result.documents)
+    return result
 
 
 @app.post("/documents/upload", response_model=IngestResponse)
@@ -104,7 +107,15 @@ async def upload_documents(files: list[UploadFile] = File(...)):
         raise HTTPException(status_code=400, detail="; ".join(f["error"] for f in failed) or "No files")
 
     logger.info("Uploaded %s PDFs, %s rejected", len(downloaded), len(failed))
-    return await process(downloaded, failed)
+    result = await process(downloaded, failed)
+    remember_added(result.documents)
+    return result
+
+
+@app.get("/documents/added", response_model=list[AddedDocument])
+def list_added_documents():
+    """The documents users have added through a URL or an upload, newest first."""
+    return load_added()
 
 
 @app.get("/documents/files/{name}")

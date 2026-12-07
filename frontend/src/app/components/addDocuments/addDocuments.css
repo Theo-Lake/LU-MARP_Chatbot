@@ -58,6 +58,44 @@
   border-color: var(--accent-text);
 }
 
+.docs-added {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* A long list scrolls instead of pushing the rest of the sidebar away. */
+.docs-added .docs-label {
+  margin: 0;
+}
+
+.docs-list {
+  max-height: 7.5rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.docs-list li + li {
+  margin-top: 0.125rem;
+}
+
+.docs-link {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docs-link:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
 .docs-upload {
   padding: 0.5rem 0.75rem;
   border: var(--border-width) dashed var(--border-subtle);

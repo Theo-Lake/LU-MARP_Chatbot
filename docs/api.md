@@ -79,6 +79,9 @@ Things to know:
 
 Turns the query into a vector (via the embedding service) and returns the closest chunks from the `marp_chunks` collection in Qdrant, best first.
 
+If the query names a document by its title (whole words, ignoring case, `_`, `-` and punctuation, e.g. "the 8 frontend file"), the closest chunks **from that document** come first, and the rest are filled from all documents.
+A document's name is usually not in its text, so searching by meaning alone would miss it. Titles are read from Qdrant and cached for 60 seconds ([titles.py](../retrieval-service/app/titles.py)).
+
 | Request field | Rules |
 |---|---|
 | `query` | string, at least 1 character |
@@ -188,6 +191,12 @@ It returns `400` with a `detail` message if the URL isn't `http(s)://`, can't be
 Ingests PDFs uploaded from the user's computer, as `multipart/form-data` with one or more `files` fields.
 Each file is saved in the `document-uploads` volume and cited with a link to `GET /documents/files/{name}`, so citations still open the PDF.
 Same response as `/documents/ingest`. Files that aren't PDFs or are over 50 MB (`MAX_UPLOAD_MB`) are listed in `failed`; if none are usable it returns `400`.
+
+### `GET /documents/added`
+
+The documents users have added through `/documents/ingest` with a URL or through `/documents/upload`, newest first: `[{"title", "url"}]`.
+The MARP documents from start-up are not included. The list is kept in `added.json` in the `document-uploads` volume.
+Adding the same URL again moves it to the top instead of repeating it.
 
 ### `GET /documents/files/{name}`
 

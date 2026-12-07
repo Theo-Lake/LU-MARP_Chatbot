@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import uuid
@@ -16,6 +17,7 @@ UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/data/uploads"))
 PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8001").rstrip("/")
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "50")) * 1024 * 1024
+
 
 
 class SourceError(Exception):
@@ -96,3 +98,27 @@ def uploaded_file_path(name):
         return None
     path = UPLOAD_DIR / name
     return path if path.is_file() else None
+
+
+def added_list_path():
+    """The list of documents users have added (not the MARP ones), shown in the frontend's documents panel.
+    It is kept next to the uploads, so it survives restarts."""
+    return UPLOAD_DIR / "added.json"
+
+
+def load_added():
+    """The documents users have added, newest first: [{"title": ..., "url": ...}]."""
+    try:
+        return json.loads(added_list_path().read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def remember_added(documents):
+    """Adds documents to the list. A document added again (same URL) moves to the top instead of repeating."""
+    new = [{"title": d.title, "url": d.url} for d in documents]
+    new_urls = {d["url"] for d in new}
+    kept = [d for d in load_added() if d["url"] not in new_urls]
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    added_list_path().write_text(json.dumps(new + kept, indent=2), encoding="utf-8")

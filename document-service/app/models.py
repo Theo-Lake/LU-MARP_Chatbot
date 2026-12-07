@@ -18,6 +18,11 @@ class FailedDownload(BaseModel):
     error: str
 
 
+class AddedDocument(BaseModel):
+    title: str
+    url: str
+
+
 class IngestRequest(BaseModel):
     # A link to a PDF, or a web page with PDF links on it. Leave out to use the MARP page.
     url: str | None = None

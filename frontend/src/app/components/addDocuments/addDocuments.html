@@ -15,6 +15,19 @@
       />
     </form>
 
+    @if (added().length > 0) {
+      <div class="docs-added">
+        <p class="docs-label">Added documents</p>
+        <ul class="docs-list">
+          @for (doc of added(); track doc.url) {
+            <li>
+              <a class="docs-link" [href]="doc.url" target="_blank" rel="noopener noreferrer">{{ doc.title }}</a>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
     <label class="docs-upload" [class.docs-upload--disabled]="busy">
       <input
         #fileInput

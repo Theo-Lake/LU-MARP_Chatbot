@@ -5,7 +5,7 @@
 
 .page {
   display: flex;
-  height: 100dvh; /* exactly one screen tall: only the messages scroll, not the page */
+  height: 100dvh; /* only the messages scroll, not the page */
   background: var(--bg-base);
 }
 

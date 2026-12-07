@@ -1,6 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
+export interface AddedDocument {
+  title: string;
+  url: string;
+}
+
 export interface IngestResult {
   documents: { title: string; url: string }[];
   failed: { title: string; url: string; error: string }[];
@@ -11,6 +16,11 @@ export interface IngestResult {
 export class DocumentSourceService {
   private http = inject(HttpClient);
   private baseUrl = 'http://localhost:8001/documents';
+
+  // The documents users have added (not the MARP ones), newest first.
+  listAdded() {
+    return this.http.get<AddedDocument[]>(`${this.baseUrl}/added`);
+  }
 
   // A link to a PDF, or a web page: every PDF linked on the page is added.
   addFromUrl(url: string) {

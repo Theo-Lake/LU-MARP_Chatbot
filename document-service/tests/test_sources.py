@@ -92,3 +92,19 @@ def test_non_pdf_upload_is_rejected(client):
 def test_files_outside_the_upload_folder_cannot_be_read(client):
     assert client.get("/documents/files/..%2Fmain.py").status_code == 404
     assert client.get("/documents/files/missing.pdf").status_code == 404
+
+
+def test_added_documents_are_listed_newest_first(client):
+    assert client.get("/documents/added").json() == []
+
+    for name in ("first.pdf", "second.pdf"):
+        client.post("/documents/upload", files=[("files", (name, make_pdf(), "application/pdf"))])
+
+    added = client.get("/documents/added").json()
+    assert [d["title"] for d in added] == ["second", "first"]
+    assert all(d["url"].startswith("http://localhost:8001/documents/files/") for d in added)
+
+
+def test_rejected_upload_is_not_listed(client):
+    client.post("/documents/upload", files=[("files", ("notes.pdf", b"hello", "application/pdf"))])
+    assert client.get("/documents/added").json() == []
