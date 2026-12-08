@@ -116,6 +116,28 @@ export class Chatpage implements OnInit {
     });
   }
 
+  // Rename a chat. The sidebar shows the new name straight away, and goes back to the old one
+  // if the backend could not save it.
+  renameConversation(id: number, title: string): void {
+    const previous = this.conversations().find((c) => c.id === id)?.title;
+    this.conversations.update((list) => list.map((c) => (c.id === id ? { ...c, title } : c)));
+
+    this.chatService.updateChat(id, { title }).subscribe({
+      next: (chat) => {
+        this.conversations.update((list) => list.map((c) => (c.id === id ? chat : c)));
+      },
+      error: (err) => {
+        console.error('Failed to rename conversation', err);
+        if (previous !== undefined) {
+          this.conversations.update((list) =>
+            list.map((c) => (c.id === id ? { ...c, title: previous } : c)),
+          );
+        }
+        alert('Could not rename the conversation. Please try again.');
+      },
+    });
+  }
+
   sendMessage(text: string): void {
     const chatId = this.selectedConversation();
     if (chatId === null || !this.canSend()) {
