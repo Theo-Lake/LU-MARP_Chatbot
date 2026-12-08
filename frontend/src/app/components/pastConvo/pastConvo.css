@@ -28,11 +28,12 @@
   color: var(--text-primary);
 }
 
-.conversation-action {
+.conversation-delete {
   display: grid;
   width: 2rem;
   height: 2rem;
   flex: 0 0 2rem;
+  margin-right: 0.25rem;
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -42,37 +43,9 @@
   cursor: pointer;
 }
 
-.conversation-action:hover {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-}
-
-.conversation-delete {
-  margin-right: 0.25rem;
-}
-
 .conversation-delete:hover {
   background: var(--accent);
   color: var(--text-primary);
-}
-
-.conversation-rename-form {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-.conversation-rename-input {
-  width: 100%;
-  min-width: 0;
-  padding: 0.625rem 0.75rem;
-  box-sizing: border-box;
-  border: var(--border-width) solid var(--accent-text);
-  border-radius: var(--radius-small);
-  outline: 0;
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font: inherit;
 }
 
 .conversation-title {

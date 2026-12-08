@@ -34,8 +34,6 @@ export class Chatpage implements OnInit {
   // The models that are still answering: one for a normal question, two for the AI Council.
   loadingModels = signal<string[]>([]);
   isLoading = computed(() => this.loadingModels().length > 0);
-  // True while a chat is being created because the user sent a question with no chat open.
-  creatingChat = signal(false);
 
   selectedModel = signal('deepseek/deepseek-v4.1-flash-1017');
   // The two models that answer when the AI Council is selected. Defaults to the first two.
@@ -49,7 +47,6 @@ export class Chatpage implements OnInit {
   // (with the council) two models are ticked. The text box keeps what was typed meanwhile.
   canSend = computed(
     () =>
-      !this.creatingChat() &&
       !this.isLoading() &&
       !this.awaitingPick() &&
       (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
@@ -78,33 +75,19 @@ export class Chatpage implements OnInit {
     this.selectedConversation.set(null);
   }
 
-  // Enter in the "new chat" box. With no title typed, the chat is called "Chat N".
   saveNewConversation(): void {
-    const title = this.takeNewChatTitle();
+    const title = this.newConversationTitle.trim();
+    if (!title) {
+      return;
+    }
 
     this.chatService.createChat({ title }).subscribe((chat) => {
       this.conversations.update((list) => [chat, ...list]);
       this.selectedConversation.set(chat.id);
     });
-  }
 
-  // The title for a new chat: what the user typed in the "new chat" box, or else "Chat N".
-  // Also closes that box.
-  private takeNewChatTitle(): string {
-    const title = this.newConversationTitle.trim() || this.nextChatTitle();
     this.isCreatingConversation = false;
     this.newConversationTitle = '';
-    return title;
-  }
-
-  // "Chat N", where N is one more than the highest "Chat N" that already exists.
-  // This avoids two chats with the same name after one was deleted.
-  private nextChatTitle(): string {
-    const numbers = this.conversations()
-      .map((c) => /^Chat (\d+)$/.exec(c.title))
-      .filter((match) => match !== null)
-      .map((match) => Number(match[1]));
-    return `Chat ${Math.max(0, ...numbers) + 1}`;
   }
 
   selectConversation(id: number): void {
@@ -122,12 +105,6 @@ export class Chatpage implements OnInit {
     });
   }
 
-  renameConversation(id: number, title: string): void {
-    this.chatService.updateChat(id, { title }).subscribe((chat) => {
-      this.conversations.update((list) => list.map((c) => (c.id === id ? chat : c)));
-    });
-  }
-
   deleteConversation(id: number): void {
     this.chatService.deleteChat(id).subscribe(() => {
       this.conversations.update((list) => list.filter((c) => c.id !== id));
@@ -140,42 +117,11 @@ export class Chatpage implements OnInit {
   }
 
   sendMessage(text: string): void {
-    if (!this.canSend()) {
-      return;
-    }
-
     const chatId = this.selectedConversation();
-    if (chatId === null) {
-      // No chat open yet: create one first, then send the question to it.
-      this.createChatAndSend(text);
+    if (chatId === null || !this.canSend()) {
       return;
     }
 
-    this.sendToChat(chatId, text);
-  }
-
-  private createChatAndSend(text: string): void {
-    const title = this.takeNewChatTitle();
-    this.creatingChat.set(true);
-
-    this.chatService.createChat({ title }).subscribe({
-      next: (chat) => {
-        this.creatingChat.set(false);
-        this.conversations.update((list) => [chat, ...list]);
-        this.selectedConversation.set(chat.id);
-        this.messages.set([]);
-        this.sendToChat(chat.id, text);
-      },
-      error: () => {
-        this.creatingChat.set(false);
-        // Show the question again so it isn't lost, with the reason it wasn't sent.
-        this.messages.update((list) => [...list, { text, role: 'user' }]);
-        this.showAssistantError('Sorry, a new chat could not be created. Please try again.');
-      },
-    });
-  }
-
-  private sendToChat(chatId: number, text: string): void {
     this.messages.update((list) => [...list, { text, role: 'user' }]);
 
     if (this.isCouncil()) {
