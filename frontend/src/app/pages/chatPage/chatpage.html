@@ -36,6 +36,7 @@
             [active]="selectedConversation() === conversation.id"
             (selected)="selectConversation(conversation.id)"
             (deleted)="deleteConversation(conversation.id)"
+            (renamed)="renameConversation(conversation.id, $event)"
           />
         }
       </nav>

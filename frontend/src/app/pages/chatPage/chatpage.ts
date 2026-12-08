@@ -122,6 +122,12 @@ export class Chatpage implements OnInit {
     });
   }
 
+  renameConversation(id: number, title: string): void {
+    this.chatService.updateChat(id, { title }).subscribe((chat) => {
+      this.conversations.update((list) => list.map((c) => (c.id === id ? chat : c)));
+    });
+  }
+
   deleteConversation(id: number): void {
     this.chatService.deleteChat(id).subscribe(() => {
       this.conversations.update((list) => list.filter((c) => c.id !== id));
