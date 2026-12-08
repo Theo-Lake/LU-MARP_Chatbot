@@ -1,133 +1,112 @@
-# Tier 2 feature: Multi-Model Council
+# Tier 2 feature: AI Council (compare two models)
 
-> Status: design only. Nothing in this document is implemented yet. Endpoint and field names are drafts.
+> Status: implemented (backend, llm-proxy and frontend).
+> This replaces the earlier design, where a judge model picked the best answer. Now the **user** is the judge.
 
 ## What
 
-Instead of one model answering, several models answer the same question in parallel.
-A separate judge model then reads all the answers and picks the best one.
-The user sees only that best answer.
+The user picks **two** models. Both answer the same question, and the chat shows the two answers side by side with a line between them.
+The user clicks **"Use this answer"** under the better one. The chat then keeps only that answer, and the other one is dropped.
 
-**Why we chose it:** Free models often give different or wrong answers.
-A judge helps pick the answer that is best supported by MARP.
+**Why we chose it:** free models often give different or wrong answers. Seeing two answers side by side lets the student pick the one that is clearer and better supported by the cited documents. It also shows how different models compare.
 
 ### User stories
 
-**1. As a student, I want the answer to be checked against other models' answers, so that I get the most reliable one.**
-- Each question is answered by more than one model.
-- Only one answer is shown in the chat.
+**1. As a student, I want to see two models' answers side by side, so that I can compare them.**
+- With the AI Council selected and two models ticked, each question gets two answers, shown in two columns.
+- Each answer shows the name of the model that wrote it.
 
-**2. As a student, I want the chosen answer to stick to MARP, so that I can trust its citations.**
-- The judge is told to prefer answers that are supported by the MARP passages and cite them correctly.
-- The shown answer contains `[Title, p.N, URL]` citations, the same as a normal answer.
+**2. As a student, I want to keep only the better answer, so that my chat stays clean.**
+- Clicking "Use this answer" keeps that answer as a normal message, also after a reload. The other answer is not saved.
+- Until one is picked, a new question can't be sent. The text box keeps what was typed.
 
-**3. As a student, I want to still get an answer when one model is down, so that the chat keeps working.**
-- If one model fails or is rate-limited, the council continues with the answers it has.
-- If only one answer comes back, that answer is returned without judging.
+**3. As a student, I want to still get an answer when one model is down.**
+- If only one of the two models answers, that answer is saved and shown as a normal answer, with nothing to pick.
+- If both fail, the chat shows an error message.
 
 ## Where it fits
 
 ```mermaid
 flowchart LR
-    FE[frontend]
+    FE[frontend]:::changed
     BE[backend<br/>MessageService]:::changed
     RS[retrieval-service]
-    LP[llm-proxy<br/>new council endpoint]:::changed
+    LP[llm-proxy<br/>/llm/council]:::changed
     OR[(OpenRouter)]
 
-    FE -->|HTTP| BE
+    FE -->|"POST messages/council"| BE
+    FE -->|"POST messages/council/choose"| BE
     BE -->|HTTP /search| RS
-    BE -->|HTTP council request| LP
-    LP -->|parallel calls, one per model| OR
-    LP -->|judge call| OR
+    BE -->|"POST /llm/council"| LP
+    LP -->|both models at the same time| OR
 
     classDef changed fill:#ffe9a8,stroke:#b58900
 ```
 
-- **llm-proxy:** gets the council logic. It already has a TODO for this in `main.py`. The proxy already holds the OpenRouter key and already makes the model calls, so all LLM work stays in one service.
-- **backend:** `MessageService` calls the council endpoint instead of `POST /llm/generate`. Building the prompt with the MARP passages doesn't change.
-- **frontend, retrieval, embedding, document services:** no change.
+- **frontend:** the model menu has "AI Council" with **exactly 2** models ticked. It shows the two answers side by side and lets the user pick one.
+- **backend:** `/council` builds the prompt as for a normal question and asks the llm-proxy for both answers. `/council/choose` saves the picked answer.
+- **llm-proxy:** `/llm/council` calls the models at the same time (`asyncio.gather`), so it takes about as long as one answer. A model that fails is skipped.
+- **retrieval, embedding, document services:** no change.
 
 ## Interfaces
 
-### New endpoint (llm-proxy), draft
-
-`POST /llm/council`
-
-The request is the same as `POST /llm/generate`, but it takes a list of models instead of one.
+### Asking: `POST /api/chats/{chatId}/messages/council`
 
 ```json
 {
-  "models": ["<model A>", "<model B>", "<model C>"],
-  "messages": [
-    { "role": "system", "content": "Answer the question using only the MARP passages below. ..." },
-    { "role": "user", "content": "How long do I have to appeal after my exam?" }
-  ]
+  "content": "How long do I have to appeal after my exam?",
+  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"]
 }
 ```
 
-The response is the best answer and the model that wrote it, the same shape as `POST /llm/generate`.
+- Saves the **question** only. The answers are not saved yet.
+- Returns `200` with the answers, one per model that answered:
 
 ```json
-{
-  "model": "<model that wrote the best answer>",
-  "content": "You normally have 15 calendar days ... [Academic Appeals, p.3, https://...]"
-}
+[
+  { "model": "nvidia/nemotron-3.5-super-vl:free", "content": "You have 15 days ... [Academic Appeals, p.3, ...]" },
+  { "model": "google/gemma-4-31b-it:free", "content": "Appeals must be made within 15 calendar days ... [Academic Appeals, p.3, ...]" }
+]
 ```
 
-Because the response shape is the same, the backend only needs to change which endpoint it calls.
-`POST /llm/generate` stays as it is.
+- `400` if `models` is empty or has more than 2 models. `404` if the chat doesn't exist.
+- If both models fail, the llm-proxy returns `502` and the backend fails the request.
 
-### Backend
+### Picking: `POST /api/chats/{chatId}/messages/council/choose`
 
-`POST /api/chats/{chatId}/messages` keeps the same request and response.
-The saved assistant message stores the model that wrote the chosen answer in its existing `model` field.
+```json
+{ "content": "You have 15 days ... [Academic Appeals, p.3, ...]", "model": "nvidia/nemotron-3.5-super-vl:free" }
+```
 
-### Events
+Saves the picked answer as an `assistant` message with its model, and returns it with `201`.
+The frontend also calls this by itself when only one model answered.
 
-None planned for now.
+### Loading a chat: `GET /api/chats/{chatId}/messages` (no change)
+
+Only the question and the picked answer are saved, so a chat loads like any other chat.
+
+### Note: reloading before picking
+
+The answers live only in the page until one is picked. If the page is reloaded (or another chat is opened) before picking, the two answers are gone and the chat shows the question with no answer.
+Keeping them would need the backend to save both answers and delete the other one after the pick.
 
 ### Data model
 
-No change. The `messages.model` column already stores which model produced an answer.
-
-## How
-
-1. The llm-proxy sends the same messages to every model at the same time (`asyncio.gather` with the existing async `httpx` client).
-2. Failed or timed-out calls are logged and skipped. If no model answers, the request fails as it does today.
-3. If more than one answer came back, the proxy sends one more request to a judge model.
-   - That request contains the MARP passages, the question and the numbered answers.
-   - The judge is asked to reply with only the number of the best answer.
-   - "Best" means supported by the passages, with correct citations and no information that isn't in the passages.
-4. The proxy returns the chosen answer. If the judge's reply can't be read as a number, it returns the first answer.
-
-**Alternative considered:** We considered showing all the answers side by side.
-We chose a single best answer instead, to keep the UI simple.
+No change. `messages.model` already stores which model wrote an answer.
 
 ## Plan
 
-Sprint 2 backlog items:
-
-Sizes are rough: S = up to half a day, M = 1–2 days.
-Owners are the team members who wrote the related code in Sprint 1.
-Each item also has a co-owner, so the work and the knowledge are shared across the team.
-
-| Item | Issue | Size | Owner | Co-owner |
-|---|---|---|---|---|
-| Parallel calls to several models in the llm-proxy | #28 | M | Theo Scarton Lago | Velislav Karabelyov |
-| Judge prompt and choosing the best answer | #28 | M | Theo Scarton Lago | Abdel Rahman Moustafa |
-| `POST /llm/council` endpoint and schemas | #28 | S | Theo Scarton Lago | Velislav Karabelyov |
-| Backend calls the council endpoint | _new_ | S | Theo Scarton Lago | Abdel Rahman Moustafa |
-| Tests for the council logic | _new_ | M | Velislav Karabelyov | Theo Scarton Lago |
+| Item | Owner |
+|---|---|
+| llm-proxy: `POST /llm/council` | Theo Scarton Lago |
+| Backend: `/council` and `/council/choose` | Theo Scarton Lago |
+| Frontend: service calls (`askCouncil`, `chooseCouncilAnswer`) | Theo Scarton Lago |
+| Frontend: pick 2 models, side-by-side answers, pick one | Abdel Rahman Moustafa |
 
 ## Verification
 
-**Automated (pytest in the llm-proxy, OpenRouter mocked):**
-- All models are called, and the judge picks answer 2 → answer 2 is returned with its model.
-- One model fails → the council still returns an answer from the others.
-- Only one answer → it is returned without calling the judge.
-- The judge replies with something that isn't a number → the first answer is returned.
-
-**Manual:**
-- Ask questions from the test catalogue and check that the answer has correct citations.
-- Read the llm-proxy logs to see each model's answer and which one the judge picked.
+**Manual (browser, real backend):**
+- Select AI Council: two models are ticked by default, and a third can't be ticked until one is unticked.
+- Ask a question: both answers appear side by side, each with its model name. A new question can't be sent yet.
+- Click "Use this answer": the other answer disappears. After a reload, the picked answer is still there.
+- When one of the two models fails (for example GeXing, which is no longer on OpenRouter), the other model's answer is shown and saved as a normal answer.

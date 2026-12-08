@@ -5,8 +5,26 @@
 
   @if (messages.length > 0 || isLoading) {
     <div class="message-list">
-      @for (message of messages; track $index) {
-        <app-text-bubble [text]="message.text" [role]="message.role" />
+      @for (message of messages; track $index; let messageIndex = $index) {
+        @if (message.choices) {
+          <!-- AI Council: two answers side by side. The user picks one and the other is removed. -->
+          <div class="comparison" role="group" aria-label="Pick the better answer">
+            @for (choice of message.choices; track choiceIndex; let choiceIndex = $index) {
+              @if (choiceIndex > 0) {
+                <div class="comparison-divider" aria-hidden="true"></div>
+              }
+              <div class="comparison-answer">
+                <p class="comparison-model">{{ modelLabel(choice.model) }}</p>
+                <app-text-bubble [text]="choice.text" role="assistant" />
+                <button class="comparison-pick" type="button" (click)="pick(messageIndex, choiceIndex)">
+                  Use this answer
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <app-text-bubble [text]="message.text" [role]="message.role" />
+        }
       }
 
       @if (isLoading) {
