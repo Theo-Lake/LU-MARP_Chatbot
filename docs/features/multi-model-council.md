@@ -55,7 +55,7 @@ flowchart LR
 ```json
 {
   "content": "How long do I have to appeal after my exam?",
-  "models": ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"]
+  "models": ["deepseek/deepseek-v4.1-flash-1017", "openai/gpt-oss-120b"]
 }
 ```
 
@@ -64,8 +64,8 @@ flowchart LR
 
 ```json
 [
-  { "model": "nvidia/nemotron-3.5-super-vl:free", "content": "You have 15 days ... [Academic Appeals, p.3, ...]" },
-  { "model": "google/gemma-4-31b-it:free", "content": "Appeals must be made within 15 calendar days ... [Academic Appeals, p.3, ...]" }
+  { "model": "deepseek/deepseek-v4.1-flash-1017", "content": "You have 15 days ... [Academic Appeals, p.3, ...]" },
+  { "model": "openai/gpt-oss-120b", "content": "Appeals must be made within 15 calendar days ... [Academic Appeals, p.3, ...]" }
 ]
 ```
 
@@ -75,7 +75,7 @@ flowchart LR
 ### Picking: `POST /api/chats/{chatId}/messages/council/choose`
 
 ```json
-{ "content": "You have 15 days ... [Academic Appeals, p.3, ...]", "model": "nvidia/nemotron-3.5-super-vl:free" }
+{ "content": "You have 15 days ... [Academic Appeals, p.3, ...]", "model": "deepseek/deepseek-v4.1-flash-1017" }
 ```
 
 Saves the picked answer as an `assistant` message with its model, and returns it with `201`.

@@ -17,10 +17,16 @@ export interface AnswerPick {
 })
 export class MessageList {
   @Input() messages: ChatMessage[] = [];
-  @Input() isLoading = false;
+  // The models that are still answering. One "thinking" bubble is shown per model:
+  // one for a normal question, two side by side for the AI Council.
+  @Input() loadingModels: string[] = [];
   @Output() picked = new EventEmitter<AnswerPick>();
 
-  readonly modelLabel = modelLabel; // the model's name above each answer
+  readonly modelLabel = modelLabel; // the model's name under each answer
+
+  get isLoading(): boolean {
+    return this.loadingModels.length > 0;
+  }
 
   pick(messageIndex: number, choiceIndex: number): void {
     this.picked.emit({ messageIndex, choiceIndex });

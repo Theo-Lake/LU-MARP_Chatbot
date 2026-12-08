@@ -66,7 +66,7 @@
           <h2 id="greeting-title">How may I help you?</h2>
         </section>
       } @else {
-        <app-message-list [messages]="messages()" [isLoading]="isLoading()" (picked)="pickAnswer($event)" />
+        <app-message-list [messages]="messages()" [loadingModels]="loadingModels()" (picked)="pickAnswer($event)" />
       }
 
       <app-chat-input [busy]="!canSend()" (messageSent)="sendMessage($event)" />

@@ -14,8 +14,8 @@
                 <div class="comparison-divider" aria-hidden="true"></div>
               }
               <div class="comparison-answer">
-                <p class="comparison-model">{{ modelLabel(choice.model) }}</p>
                 <app-text-bubble [text]="choice.text" role="assistant" />
+                <p class="message-model">{{ modelLabel(choice.model) }}</p>
                 <button class="comparison-pick" type="button" (click)="pick(messageIndex, choiceIndex)">
                   Use this answer
                 </button>
@@ -23,15 +23,43 @@
             }
           </div>
         } @else {
-          <app-text-bubble [text]="message.text" [role]="message.role" />
+          <div class="message">
+            <app-text-bubble [text]="message.text" [role]="message.role" />
+            @if (message.role === 'assistant' && message.model) {
+              <p class="message-model">{{ modelLabel(message.model) }}</p>
+            }
+            @if (message.notice) {
+              <p class="message-notice" role="status">{{ message.notice }}</p>
+            }
+          </div>
         }
       }
 
-      @if (isLoading) {
-        <div class="typing-indicator" aria-label="Assistant is typing">
-          <span></span>
-          <span></span>
-          <span></span>
+      @if (loadingModels.length > 1) {
+        <!-- AI Council: one thinking bubble per model, side by side like the answers. -->
+        <div class="comparison" aria-label="The models are answering">
+          @for (model of loadingModels; track model; let i = $index) {
+            @if (i > 0) {
+              <div class="comparison-divider" aria-hidden="true"></div>
+            }
+            <div class="comparison-answer">
+              <div class="typing-indicator" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <p class="message-model">{{ modelLabel(model) }}</p>
+            </div>
+          }
+        </div>
+      } @else if (loadingModels.length === 1) {
+        <div class="message" aria-label="The assistant is answering">
+          <div class="typing-indicator" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <p class="message-model">{{ modelLabel(loadingModels[0]) }}</p>
         </div>
       }
     </div>

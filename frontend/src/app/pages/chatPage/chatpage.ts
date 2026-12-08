@@ -1,5 +1,3 @@
-// todo add functionality
-
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from '../../components/button/button';
@@ -11,6 +9,7 @@ import {
   COUNCIL_SIZE,
   MODEL_OPTIONS,
   ModelSelector,
+  modelLabel,
 } from '../../components/modelSelector/modelSelector';
 import { PastConvo } from '../../components/pastConvo/pastConvo';
 import { ChatMessage } from '../../types/chatMessages';
@@ -32,9 +31,13 @@ export class Chatpage implements OnInit {
   conversations = signal<ChatResponse[]>([]);
   selectedConversation = signal<number | null>(null);
   messages = signal<ChatMessage[]>([]);
-  isLoading = signal(false);
+  // The models that are still answering: one for a normal question, two for the AI Council.
+  loadingModels = signal<string[]>([]);
+  isLoading = computed(() => this.loadingModels().length > 0);
+  // True while a chat is being created because the user sent a question with no chat open.
+  creatingChat = signal(false);
 
-  selectedModel = signal('google/gemma-4-31b-it:free');
+  selectedModel = signal('deepseek/deepseek-v4.1-flash-1017');
   // The two models that answer when the AI Council is selected. Defaults to the first two.
   councilModels = signal<string[]>(MODEL_OPTIONS.slice(0, COUNCIL_SIZE).map((m) => m.id));
   isCouncil = computed(() => this.selectedModel() === COUNCIL_ID);
@@ -46,6 +49,7 @@ export class Chatpage implements OnInit {
   // (with the council) two models are ticked. The text box keeps what was typed meanwhile.
   canSend = computed(
     () =>
+      !this.creatingChat() &&
       !this.isLoading() &&
       !this.awaitingPick() &&
       (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
@@ -74,19 +78,33 @@ export class Chatpage implements OnInit {
     this.selectedConversation.set(null);
   }
 
+  // Enter in the "new chat" box. With no title typed, the chat is called "Chat N".
   saveNewConversation(): void {
-    const title = this.newConversationTitle.trim();
-    if (!title) {
-      return;
-    }
+    const title = this.takeNewChatTitle();
 
     this.chatService.createChat({ title }).subscribe((chat) => {
       this.conversations.update((list) => [chat, ...list]);
       this.selectedConversation.set(chat.id);
     });
+  }
 
+  // The title for a new chat: what the user typed in the "new chat" box, or else "Chat N".
+  // Also closes that box.
+  private takeNewChatTitle(): string {
+    const title = this.newConversationTitle.trim() || this.nextChatTitle();
     this.isCreatingConversation = false;
     this.newConversationTitle = '';
+    return title;
+  }
+
+  // "Chat N", where N is one more than the highest "Chat N" that already exists.
+  // This avoids two chats with the same name after one was deleted.
+  private nextChatTitle(): string {
+    const numbers = this.conversations()
+      .map((c) => /^Chat (\d+)$/.exec(c.title))
+      .filter((match) => match !== null)
+      .map((match) => Number(match[1]));
+    return `Chat ${Math.max(0, ...numbers) + 1}`;
   }
 
   selectConversation(id: number): void {
@@ -94,7 +112,13 @@ export class Chatpage implements OnInit {
     this.isCreatingConversation = false;
 
     this.messageService.getAllMessages(id).subscribe((list) => {
-      this.messages.set(list.map((m) => ({ text: m.content, role: m.role })));
+      this.messages.set(
+        list.map((m) => ({
+          text: m.content,
+          role: m.role,
+          model: m.role === 'assistant' ? m.model : undefined,
+        })),
+      );
     });
   }
 
@@ -110,42 +134,79 @@ export class Chatpage implements OnInit {
   }
 
   sendMessage(text: string): void {
-    const chatId = this.selectedConversation();
-    if (chatId === null || !this.canSend()) {
+    if (!this.canSend()) {
       return;
     }
 
+    const chatId = this.selectedConversation();
+    if (chatId === null) {
+      // No chat open yet: create one first, then send the question to it.
+      this.createChatAndSend(text);
+      return;
+    }
+
+    this.sendToChat(chatId, text);
+  }
+
+  private createChatAndSend(text: string): void {
+    const title = this.takeNewChatTitle();
+    this.creatingChat.set(true);
+
+    this.chatService.createChat({ title }).subscribe({
+      next: (chat) => {
+        this.creatingChat.set(false);
+        this.conversations.update((list) => [chat, ...list]);
+        this.selectedConversation.set(chat.id);
+        this.messages.set([]);
+        this.sendToChat(chat.id, text);
+      },
+      error: () => {
+        this.creatingChat.set(false);
+        // Show the question again so it isn't lost, with the reason it wasn't sent.
+        this.messages.update((list) => [...list, { text, role: 'user' }]);
+        this.showAssistantError('Sorry, a new chat could not be created. Please try again.');
+      },
+    });
+  }
+
+  private sendToChat(chatId: number, text: string): void {
     this.messages.update((list) => [...list, { text, role: 'user' }]);
-    this.isLoading.set(true);
 
     if (this.isCouncil()) {
       this.askCouncil(chatId, text);
       return;
     }
 
-    this.messageService
-      .createMessage({ content: text, model: this.selectedModel() }, chatId)
-      .subscribe({
-        next: (replies) => {
-          const reply = replies.find((m) => m.role === 'assistant');
-          if (reply) {
-            this.messages.update((list) => [...list, { text: reply.content, role: 'assistant' }]);
-          }
-          this.isLoading.set(false);
-        },
-        error: () =>
-          this.showAssistantError(
-            'Sorry, the model could not respond. It may be rate-limited right now. Try again in a moment or pick another model.',
-          ),
-      });
+    const model = this.selectedModel();
+    this.loadingModels.set([model]);
+
+    this.messageService.createMessage({ content: text, model }, chatId).subscribe({
+      next: (replies) => {
+        const reply = replies.find((m) => m.role === 'assistant');
+        if (reply) {
+          this.messages.update((list) => [
+            ...list,
+            { text: reply.content, role: 'assistant', model: reply.model },
+          ]);
+        }
+        this.loadingModels.set([]);
+      },
+      error: () =>
+        this.showAssistantError(
+          `Sorry, ${modelLabel(model)} could not respond. It may be rate-limited right now. Try again in a moment or pick another model.`,
+        ),
+    });
   }
 
   // AI Council: both models answer. The backend saves the question but not the answers:
   // an answer is only saved once the user picks it (see pickAnswer).
   private askCouncil(chatId: number, text: string): void {
-    this.messageService.askCouncil({ content: text, models: this.councilModels() }, chatId).subscribe({
+    const asked = this.councilModels();
+    this.loadingModels.set(asked);
+
+    this.messageService.askCouncil({ content: text, models: asked }, chatId).subscribe({
       next: (answers) => {
-        this.isLoading.set(false);
+        this.loadingModels.set([]);
         if (this.selectedConversation() !== chatId) {
           return;
         }
@@ -154,14 +215,25 @@ export class Chatpage implements OnInit {
           const choices = answers.slice(0, 2).map((a) => ({ text: a.content, model: a.model }));
           this.messages.update((list) => [...list, { text: '', role: 'assistant', choices }]);
         } else if (answers.length === 1) {
-          // Only one model answered: nothing to pick, so save and show it as a normal answer.
-          this.saveAnswer(chatId, answers[0]);
-          this.messages.update((list) => [...list, { text: answers[0].content, role: 'assistant' }]);
+          // Only one model answered: nothing to pick, so save and show it as a normal answer,
+          // with a note saying which model failed. The llm-proxy leaves failed models out.
+          const answer = answers[0];
+          const failed = asked.filter((m) => m !== answer.model).map(modelLabel).join(' and ');
+          this.saveAnswer(chatId, answer);
+          this.messages.update((list) => [
+            ...list,
+            {
+              text: answer.content,
+              role: 'assistant',
+              model: answer.model,
+              notice: `${failed} could not answer, so only ${modelLabel(answer.model)}'s answer is shown.`,
+            },
+          ]);
         }
       },
       error: () =>
         this.showAssistantError(
-          'Sorry, the AI Council could not respond. Try again in a moment, or pick a single model.',
+          `Sorry, neither ${asked.map(modelLabel).join(' nor ')} could answer. Try again in a moment, or pick a single model.`,
         ),
     });
   }
@@ -180,7 +252,9 @@ export class Chatpage implements OnInit {
 
     // Update the chat straight away, and undo it if the backend says no.
     this.messages.update((list) =>
-      list.map((m, i) => (i === messageIndex ? { text: kept.text, role: 'assistant' } : m)),
+      list.map((m, i) =>
+        i === messageIndex ? { text: kept.text, role: 'assistant', model: kept.model } : m,
+      ),
     );
 
     this.saveAnswer(chatId, { content: kept.text, model: kept.model }, () => {
@@ -204,7 +278,7 @@ export class Chatpage implements OnInit {
 
   private showAssistantError(text: string): void {
     this.messages.update((list) => [...list, { text, role: 'assistant' }]);
-    this.isLoading.set(false);
+    this.loadingModels.set([]);
   }
 
   selectModel(model: string): void {

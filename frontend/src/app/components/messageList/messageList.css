@@ -30,11 +30,29 @@
   background: var(--border-subtle);
 }
 
-.comparison-model {
+/* One chat message: the bubble, then the model name and any warning under it. */
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* The small model name under an assistant bubble (or a thinking bubble). */
+.message-model {
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--font-size-small);
   font-weight: 600;
+}
+
+/* A warning under an answer, e.g. that one AI Council model failed. */
+.message-notice {
+  margin: 0;
+  max-width: min(40rem, 80%);
+  padding: 0.375rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
 }
 
 /* Each answer fills its column instead of the normal 80% bubble width. */
