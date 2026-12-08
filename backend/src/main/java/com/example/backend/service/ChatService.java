@@ -1,22 +1,20 @@
 package com.example.backend.service;
 
-import org.springframework.stereotype.Service;
 import java.util.List;
+
+import org.springframework.stereotype.Service;
+
 import com.example.backend.dto.chat.ChatResponse;
 import com.example.backend.dto.chat.CreateChatRequest;
-import com.example.backend.repository.ChatRepository;
-import com.example.backend.repository.MessageRepository;
-
 import com.example.backend.model.Chat;
+import com.example.backend.repository.ChatRepository;
 
 @Service
 public class ChatService {
     private final ChatRepository chatRepository;
-    private final MessageRepository messageRepository;
 
-    public ChatService(ChatRepository chatRepository, MessageRepository messageRepository) {
+    public ChatService(ChatRepository chatRepository) {
         this.chatRepository = chatRepository;
-        this.messageRepository = messageRepository;
     }
 
     public List<ChatResponse> getAllChats() {
@@ -39,8 +37,6 @@ public class ChatService {
     public void deleteChatById(Long id) {
         chatRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Chat not found!"));
-
-        messageRepository.deleteByChatId(id);
         chatRepository.deleteById(id);
     }
 
