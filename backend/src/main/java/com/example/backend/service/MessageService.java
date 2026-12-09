@@ -59,9 +59,10 @@ public class MessageService {
     public List<MessageResponse> createMessage(Long chatId, CreateMessageRequest request) {
 
         Chat chat = chatRepository.findById(chatId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        boolean isFirstMessage = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId).isEmpty();
         Message messageUser = messageRepository
-                .save(new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
+        .save(new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
 
         List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
 
@@ -72,6 +73,10 @@ public class MessageService {
         log.info("Chat {}: answered by {}", chatId, response.getModel());
         Message messageAssistant = messageRepository
                 .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
+                
+        if (isFirstMessage) {
+            generateTitle(chat, request.getContent(), request.getModel());
+        }
 
         return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
     }
@@ -85,7 +90,8 @@ public class MessageService {
         }
 
         Chat chat = chatRepository.findById(chatId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        boolean isFirstMessage = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId).isEmpty();
         messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
 
         CreateCouncilRequest councilRequest = new CreateCouncilRequest();
@@ -93,6 +99,10 @@ public class MessageService {
         councilRequest.setModels(models);
         List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
         log.info("Chat {}: council of {} models answered", chatId, answers.size());
+
+        if (isFirstMessage) {
+            generateTitle(chat, request.getContent(), models.get(0));
+        }
 
         return answers;
     }
@@ -104,6 +114,42 @@ public class MessageService {
         Message choice = messageRepository.save(new Message(request.getContent(), chat, MessageRole.assistant, request.getModel()));
 
         return new MessageResponse(choice);
+    }
+
+    private void generateTitle(Chat chat, String question, String model) {
+        ProxyMessage instruction = new ProxyMessage();
+        instruction.setRole(MessageRole.system);
+        instruction.setContent(
+                "Write a short title in few words that describes the question asked by the user below. Reply with only the title, without any quotes or full stop.");
+
+        ProxyMessage userQuestion = new ProxyMessage();
+        userQuestion.setRole(MessageRole.user);
+        userQuestion.setContent(question);
+
+        CreateLLMproxyRequest titleRequest = new CreateLLMproxyRequest();
+        titleRequest.setMessages(List.of(instruction, userQuestion));
+        titleRequest.setModel(model);
+        
+        String title;
+        try {
+            LLMproxyResponse response = llmProxyClient.generate(titleRequest);
+            title = response.getContent();
+        } catch (RestClientException e) {
+            log.warn("Title generation failed, using the question instead: {}", e.getMessage());
+            title = question;
+        }
+
+        if (title == null || title.isBlank()) {
+            title = question;
+        }
+        title = title.replace("\"", "").trim();
+        if (title.length() > 50) {
+            title = title.substring(0, 50).trim();
+        }
+
+        chat.setTitle(title);
+        chatRepository.save(chat);
+        log.info("Chat {}: titled '{}'", chat.getId(), title);
     }
 
     // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.

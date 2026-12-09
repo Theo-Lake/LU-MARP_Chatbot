@@ -139,15 +139,33 @@ export class Chatpage implements OnInit {
   }
 
   sendMessage(text: string): void {
-    const chatId = this.selectedConversation();
-    if (chatId === null || !this.canSend()) {
+    if (this.canSend() == false) {
       return;
     }
+    
+    const chatId = this.selectedConversation();
 
+    if (chatId !== null) {
+      this.sendToChat(chatId, text);
+      return;
+    }
+    this.chatService.createChat({ title: 'New chat'}).subscribe({
+      next: (chat) => {
+        this.conversations.update((list) => [chat, ...list]);
+        this.selectedConversation.set(chat.id);
+        this.sendToChat(chat.id, text);
+      }, 
+      error: () => this.showAssistantError('Could not start a new chat. Please try again.'),
+
+    })
+  }
+
+  private sendToChat(chatId: number, text: string): void {
+    
+    const isFirstMessage = this.messages().length === 0;
     this.messages.update((list) => [...list, { text, role: 'user' }]);
-
     if (this.isCouncil()) {
-      this.askCouncil(chatId, text);
+      this.askCouncil(chatId, text, isFirstMessage);
       return;
     }
 
@@ -164,6 +182,9 @@ export class Chatpage implements OnInit {
           ]);
         }
         this.loadingModels.set([]);
+        if (isFirstMessage) {
+          this.updateChatTitle(chatId);
+        }
       },
       error: () =>
         this.showAssistantError(
@@ -172,15 +193,21 @@ export class Chatpage implements OnInit {
     });
   }
 
+  private updateChatTitle(chatId: number): void {
+    this.chatService.getChatById(chatId).subscribe((chat) => this.conversations.update((list) => list.map((c) => (c.id === chatId ? chat : c))))
+  }
   // AI Council: both models answer. The backend saves the question but not the answers:
   // an answer is only saved once the user picks it (see pickAnswer).
-  private askCouncil(chatId: number, text: string): void {
+  private askCouncil(chatId: number, text: string, isFirstMessage: boolean): void {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
 
     this.messageService.askCouncil({ content: text, models: asked }, chatId).subscribe({
       next: (answers) => {
         this.loadingModels.set([]);
+        if (isFirstMessage) {
+          this.updateChatTitle(chatId);
+        }
         if (this.selectedConversation() !== chatId) {
           return;
         }
