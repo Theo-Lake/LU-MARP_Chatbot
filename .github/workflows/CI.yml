@@ -8,6 +8,19 @@ on:
       - dev
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff
+      # Linting: PEP 8, unused imports, import order
+      - run: ruff check .
+      # Formatting: fails if any file is not formatted
+      - run: ruff format --check .
+
   backend:
     runs-on: ubuntu-latest
     services:
@@ -71,6 +84,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      # Formatting: fails if any file in src/ is not formatted with Prettier
+      - run: npm run format:check
       - run: npm run build
 
   docker-build:

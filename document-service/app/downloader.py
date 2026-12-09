@@ -1,4 +1,5 @@
 import asyncio
+
 import httpx
 
 from app.discovery import URL, fetch_html, parse_pdf_links
@@ -16,37 +17,23 @@ async def download_pdf(client, url):
 
 async def download_all(links):
     async with httpx.AsyncClient(
-        follow_redirects=True,
-        timeout=30.0,
-        limits=httpx.Limits(max_connections=5)
+        follow_redirects=True, timeout=30.0, limits=httpx.Limits(max_connections=5)
     ) as client:
-
         tasks = []
 
         for link in links:
             tasks.append(download_pdf(client, link["url"]))
 
-        results = await asyncio.gather(
-            *tasks,
-            return_exceptions=True
-        )
+        results = await asyncio.gather(*tasks, return_exceptions=True)
 
     downloaded = []
     failed = []
 
     for link, result in zip(links, results):
         if isinstance(result, Exception):
-            failed.append({
-                "title": link["title"],
-                "url": link["url"],
-                "error": str(result)
-            })
+            failed.append({"title": link["title"], "url": link["url"], "error": str(result)})
         else:
-            downloaded.append({
-                "title": link["title"],
-                "url": link["url"],
-                "content": result
-            })
+            downloaded.append({"title": link["title"], "url": link["url"], "content": result})
 
     return downloaded, failed
 
