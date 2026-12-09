@@ -60,6 +60,13 @@ services:
         condition: service_healthy
       retrieval-service:
         condition: service_healthy
+    # Spring Actuator answers 200 when the app is up AND can reach the database.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      start_period: 60s
+      timeout: 5s
+      retries: 5
     networks:
       - chatbot-network
 
@@ -70,7 +77,15 @@ services:
     ports:
       - "4200:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    # Nginx answers 200 when it is serving the Angular app.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 10s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
     networks:
       - chatbot-network
 
