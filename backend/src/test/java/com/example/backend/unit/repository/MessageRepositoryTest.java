@@ -19,7 +19,7 @@ public class MessageRepositoryTest {
     @Autowired private ChatRepository chatRepository;
     
     @Test
-    public void findByChatIdOrderByCreatedAtAsc_twoChats_returnsOnlyThatChatsMessagesInOrder (){
+    void findByChatIdOrderByCreatedAtAsc_twoChats_returnsOnlyThatChatsMessagesInOrder (){
         Chat chatA = chatRepository.save(new Chat("Chat A"));
         Chat chatB = chatRepository.save(new Chat("Chat B"));
 
