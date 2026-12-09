@@ -44,7 +44,7 @@ jobs:
   python-services:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false #TODO TURN THIS TRUE WHEN ALL TESTS HAVE BEEN MADE.
+      fail-fast: false
       matrix:
         service: [document-service, embedding-service, chunking-service, indexing-service, llm-proxy, retrieval-service]
     defaults:
@@ -52,16 +52,11 @@ jobs:
         working-directory: ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
-      # Each "if" skips its step when the service has no test files yet.
-      # TODO remove the three "if" lines after all tests have been implemented.
       - uses: actions/setup-python@v5
-        if: hashFiles(format('{0}/tests/**/test_*.py', matrix.service)) != ''
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt pytest
-        if: hashFiles(format('{0}/tests/**/test_*.py', matrix.service)) != ''
       - run: python -m pytest
-        if: hashFiles(format('{0}/tests/**/test_*.py', matrix.service)) != ''
 
   frontend:
     runs-on: ubuntu-latest
