@@ -24,3 +24,8 @@ qdrant-client
 # Used to read the chunks.embedded events from RabbitMQ
 # and to send the chunks.indexed events.
 aio-pika
+
+
+# ----- PYTEST -----
+# Used to run the automated tests for the Indexing Service.
+pytest

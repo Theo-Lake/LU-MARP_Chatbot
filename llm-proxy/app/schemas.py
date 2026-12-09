@@ -13,3 +13,6 @@ class GenerateResponse(BaseModel):
     content: str
     
 
+class CouncilRequest(BaseModel):
+    messages: list[Message]
+    models: list[str]

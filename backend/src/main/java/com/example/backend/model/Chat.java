@@ -1,9 +1,17 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 
 
 @Entity
@@ -30,7 +38,7 @@ public class Chat {
     protected void setCreationTime () {createdAt = LocalDateTime.now();}
 
     
-    @OneToMany(mappedBy = "chat")
+    @OneToMany(mappedBy = "chat", cascade= CascadeType.REMOVE)
     private List<Message> messages = new ArrayList<>();
 
     public List<Message> getMessages () {return messages;}

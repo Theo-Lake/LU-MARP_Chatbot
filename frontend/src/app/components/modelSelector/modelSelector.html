@@ -1,18 +1,48 @@
 @if (open) {
-  <div class="model-menu" role="listbox" aria-label="Choose an AI model">
-    @for (model of models; track model.id) {
+  <div class="model-menu">
+    <div class="model-council">
       <button
-        class="model-option"
-        [class.model-option--selected]="model.id === selectedModel"
+        class="model-option model-option--council"
+        [class.model-option--selected]="selectedModel === councilId"
         type="button"
-        role="option"
-        [attr.aria-selected]="model.id === selectedModel"
-        (click)="selectModel(model.id)"
+        [attr.aria-pressed]="selectedModel === councilId"
+        (click)="selectModel(councilId)"
       >
-        {{ model.label }}
+        <span class="model-council-name">AI Council</span>
+        <span class="model-council-hint">Two models answer, you pick the better one</span>
       </button>
-    }
+
+      @if (selectedModel === councilId) {
+        <fieldset class="council-members">
+          <legend class="council-members-title">Pick 2 models</legend>
+          @for (model of models; track model.id) {
+            <label class="council-member">
+              <input
+                type="checkbox"
+                [checked]="isCouncilMember(model.id)"
+                [disabled]="!canToggle(model.id)"
+                (change)="toggleCouncilMember(model.id)"
+              />
+              <span>{{ model.label }}</span>
+            </label>
+          }
+        </fieldset>
+      }
+    </div>
+
+    <div class="model-list" role="listbox" aria-label="Choose an AI model">
+      @for (model of models; track model.id) {
+        <button
+          class="model-option"
+          [class.model-option--selected]="model.id === selectedModel"
+          type="button"
+          role="option"
+          [attr.aria-selected]="model.id === selectedModel"
+          (click)="selectModel(model.id)"
+        >
+          {{ model.label }}
+        </button>
+      }
+    </div>
   </div>
 }
-
-<!--TODO Make it so any model can be inputted from openrouter -->

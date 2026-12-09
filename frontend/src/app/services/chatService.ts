@@ -2,11 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ChatResponse } from '../models/chat/chatResponse';
 import { CreateChatRequest } from '../models/chat/CreateChatRequest';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
   private http = inject(HttpClient);
-  private baseUrl = 'http://localhost:8080/api/chats';
+  private baseUrl = `${environment.apiUrl}/chats`;
 
   getAllChats() {
     return this.http.get<ChatResponse[]>(this.baseUrl);
