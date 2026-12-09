@@ -2,9 +2,9 @@ package com.example.backend.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,9 +19,8 @@ import com.example.backend.service.ChatService;
 import com.example.backend.service.MessageService;
 
 @SpringBootTest 
-//TODO REMOVE disabled after db tests are done
-@Disabled("Requires PostgreSQL; enable once Testcontainers is configured")
 @AutoConfigureMockMvc //needed for MockMvc to work
+@AutoConfigureTestDatabase
 class ApplicationSmokeTest {
 
 	// Autowired puts the matching instance of the class into the test class which allows to test the actual implementations of the controllers and services.
@@ -74,4 +73,3 @@ class ApplicationSmokeTest {
 
 }
 
-//TODO add more integration end to end tests.
