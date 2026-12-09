@@ -25,3 +25,124 @@
   background: var(--accent);
   color: var(--text-primary);
 }
+
+/* markdown in chatbot replies
+   The reply is inserted with [innerHTML], which Angular's scoped styles don't reach, hence ::ng-deep.
+   Everything is prefixed with .markdown, so it only affects assistant bubbles. */
+
+.markdown {
+  white-space: normal; /* markdown already turns line breaks into <br> and <p> */
+}
+
+.markdown ::ng-deep > :first-child {
+  margin-top: 0;
+}
+
+.markdown ::ng-deep > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown ::ng-deep p,
+.markdown ::ng-deep ul,
+.markdown ::ng-deep ol,
+.markdown ::ng-deep pre,
+.markdown ::ng-deep blockquote,
+.markdown ::ng-deep table {
+  margin: 0 0 0.75rem;
+}
+
+.markdown ::ng-deep h1,
+.markdown ::ng-deep h2,
+.markdown ::ng-deep h3,
+.markdown ::ng-deep h4 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.markdown ::ng-deep h1 {
+  font-size: 1.15rem;
+}
+
+.markdown ::ng-deep ul,
+.markdown ::ng-deep ol {
+  padding-left: 1.4rem;
+}
+
+.markdown ::ng-deep li + li {
+  margin-top: 0.25rem;
+}
+
+.markdown ::ng-deep li > p {
+  margin: 0;
+}
+
+.markdown ::ng-deep strong {
+  font-weight: 650;
+}
+
+/* Citation and other links. They open in a new tab. */
+.markdown ::ng-deep a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.markdown ::ng-deep a:hover {
+  color: var(--text-primary);
+}
+
+.markdown ::ng-deep code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+  background: var(--bg-elevated);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+.markdown ::ng-deep pre {
+  padding: 0.75rem;
+  overflow-x: auto;
+  border-radius: var(--radius-small);
+  background: var(--bg-base);
+}
+
+.markdown ::ng-deep pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown ::ng-deep blockquote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.markdown ::ng-deep table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.markdown ::ng-deep th,
+.markdown ::ng-deep td {
+  padding: 0.375rem 0.625rem;
+  border: var(--border-width) solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown ::ng-deep th {
+  background: var(--bg-elevated);
+  font-weight: 650;
+}
+
+.markdown ::ng-deep hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: var(--border-width) solid var(--border-subtle);
+}

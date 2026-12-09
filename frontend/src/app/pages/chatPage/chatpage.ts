@@ -116,16 +116,56 @@ export class Chatpage implements OnInit {
     });
   }
 
+  // Rename a chat. The sidebar shows the new name straight away, and goes back to the old one
+  // if the backend could not save it.
+  renameConversation(id: number, title: string): void {
+    const previous = this.conversations().find((c) => c.id === id)?.title;
+    this.conversations.update((list) => list.map((c) => (c.id === id ? { ...c, title } : c)));
+
+    this.chatService.updateChat(id, { title }).subscribe({
+      next: (chat) => {
+        this.conversations.update((list) => list.map((c) => (c.id === id ? chat : c)));
+      },
+      error: (err) => {
+        console.error('Failed to rename conversation', err);
+        if (previous !== undefined) {
+          this.conversations.update((list) =>
+            list.map((c) => (c.id === id ? { ...c, title: previous } : c)),
+          );
+        }
+        alert('Could not rename the conversation. Please try again.');
+      },
+    });
+  }
+
   sendMessage(text: string): void {
-    const chatId = this.selectedConversation();
-    if (chatId === null || !this.canSend()) {
+    if (this.canSend() == false) {
       return;
     }
+    
+    const chatId = this.selectedConversation();
 
+    if (chatId !== null) {
+      this.sendToChat(chatId, text);
+      return;
+    }
+    this.chatService.createChat({ title: 'New chat'}).subscribe({
+      next: (chat) => {
+        this.conversations.update((list) => [chat, ...list]);
+        this.selectedConversation.set(chat.id);
+        this.sendToChat(chat.id, text);
+      }, 
+      error: () => this.showAssistantError('Could not start a new chat. Please try again.'),
+
+    })
+  }
+
+  private sendToChat(chatId: number, text: string): void {
+    
+    const isFirstMessage = this.messages().length === 0;
     this.messages.update((list) => [...list, { text, role: 'user' }]);
-
     if (this.isCouncil()) {
-      this.askCouncil(chatId, text);
+      this.askCouncil(chatId, text, isFirstMessage);
       return;
     }
 
@@ -142,6 +182,9 @@ export class Chatpage implements OnInit {
           ]);
         }
         this.loadingModels.set([]);
+        if (isFirstMessage) {
+          this.updateChatTitle(chatId);
+        }
       },
       error: () =>
         this.showAssistantError(
@@ -150,15 +193,21 @@ export class Chatpage implements OnInit {
     });
   }
 
+  private updateChatTitle(chatId: number): void {
+    this.chatService.getChatById(chatId).subscribe((chat) => this.conversations.update((list) => list.map((c) => (c.id === chatId ? chat : c))))
+  }
   // AI Council: both models answer. The backend saves the question but not the answers:
   // an answer is only saved once the user picks it (see pickAnswer).
-  private askCouncil(chatId: number, text: string): void {
+  private askCouncil(chatId: number, text: string, isFirstMessage: boolean): void {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
 
     this.messageService.askCouncil({ content: text, models: asked }, chatId).subscribe({
       next: (answers) => {
         this.loadingModels.set([]);
+        if (isFirstMessage) {
+          this.updateChatTitle(chatId);
+        }
         if (this.selectedConversation() !== chatId) {
           return;
         }
