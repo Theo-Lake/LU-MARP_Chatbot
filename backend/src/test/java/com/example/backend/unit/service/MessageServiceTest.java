@@ -32,6 +32,7 @@ import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
 import static com.example.backend.unit.support.TestData.chat;
 import static com.example.backend.unit.support.TestData.llmResponse;
+import static com.example.backend.unit.support.TestData.message;
 import static com.example.backend.unit.support.TestData.messageRequest;
 import static com.example.backend.unit.support.TestData.searchResponse;
 import static com.example.backend.unit.support.TestData.searchResult;
@@ -76,12 +77,11 @@ public class MessageServiceTest {
 
     @Test 
      void createMessage_withChunks_sendsToLlm(){
-        stubExistingChat(); //creating fake chat
+        Chat testChat = stubExistingChat(); //creating fake chat
 
-        // Setting up the chat history as empty
-        when(messageRepository.findByChatIdOrderByCreatedAtAsc(CHAT_ID)).thenReturn(List.of());
-
-        List<MessageResponse> result = messageService.createMessage(CHAT_ID, messageRequest("How much of my grade do i lose if i am very late?", "TestModel"));
+        // Setting up the chat history with an earlier message
+        when(messageRepository.findByChatIdOrderByCreatedAtAsc(CHAT_ID))
+            .thenReturn(List.of(message("Earlier question", testChat, MessageRole.user)));
 
         // Fake retrieval client response
         when(retrievalClient.search(any())).thenReturn(searchResponse(
@@ -90,6 +90,8 @@ public class MessageServiceTest {
 
         // Fake LLM answers
         when(llmProxyClient.generate(any())).thenReturn(llmResponse("You lose 10% of your grade.", "TestModel"));
+
+        List<MessageResponse> result = messageService.createMessage(CHAT_ID, messageRequest("How much of my grade do i lose if i am very late?", "TestModel"));
 
         // Asserting that the result of creating a message has the user's question AND llms answer.
         assertThat(result).hasSize(2);

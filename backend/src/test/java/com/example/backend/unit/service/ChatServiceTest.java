@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.example.backend.dto.chat.CreateChatRequest;
 import com.example.backend.model.Chat;
 import com.example.backend.repository.ChatRepository;
-import com.example.backend.repository.MessageRepository;
 
 @ExtendWith(MockitoExtension.class)
 public class ChatServiceTest {
@@ -25,7 +24,6 @@ public class ChatServiceTest {
     private static final long CHAT_ID = 1;
 
     @Mock private ChatRepository chatRepository;
-    @Mock private MessageRepository messageRepository;
 
     @InjectMocks private ChatService chatService;
 
@@ -43,7 +41,7 @@ public class ChatServiceTest {
     }
 
     @Test 
-    void deleteChatById_chatExists_deletesMessagesThenChat(){
+    void deleteChatById_chatExists_deletesChat(){
         // create fake chat to be deleted
         Chat testChat = new Chat();
         testChat.setTitle("LateSubmissions");
@@ -53,7 +51,6 @@ public class ChatServiceTest {
         chatService.deleteChatById(CHAT_ID);
 
         //This is not testing the DB, this is testing what the service told the repositories to do.
-        verify(messageRepository).deleteByChatId(CHAT_ID);
         verify(chatRepository).deleteById(CHAT_ID);
 
     }
