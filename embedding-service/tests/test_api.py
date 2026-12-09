@@ -59,8 +59,16 @@ def test_empty_query_is_rejected(client):
 # and the model is called once with all the texts (one batch, not one call per chunk).
 def test_chunks_keep_ids_and_metadata_in_order(client, embedder):
     chunks = [
-        {"id": "c1", "text": "Students may appeal an academic decision.", "metadata": {"page_number": 1}},
-        {"id": "c2", "text": "Appeals must be submitted within 10 days.", "metadata": {"page_number": 2}},
+        {
+            "id": "c1",
+            "text": "Students may appeal an academic decision.",
+            "metadata": {"page_number": 1},
+        },
+        {
+            "id": "c2",
+            "text": "Appeals must be submitted within 10 days.",
+            "metadata": {"page_number": 2},
+        },
     ]
 
     response = client.post("/embeddings/chunks", json={"chunks": chunks})
@@ -69,10 +77,12 @@ def test_chunks_keep_ids_and_metadata_in_order(client, embedder):
     assert response.status_code == 200
     assert [e["id"] for e in embeddings] == ["c1", "c2"]
     assert [e["metadata"] for e in embeddings] == [{"page_number": 1}, {"page_number": 2}]
-    embedder.embed.assert_called_once_with([
-        "Students may appeal an academic decision.",
-        "Appeals must be submitted within 10 days.",
-    ])
+    embedder.embed.assert_called_once_with(
+        [
+            "Students may appeal an academic decision.",
+            "Appeals must be submitted within 10 days.",
+        ]
+    )
 
 
 # EMB-5 (Unit, mock): two chunks with the same id are rejected before the model is used.
@@ -103,9 +113,8 @@ def test_too_big_batch_is_rejected(client, embedder):
     embedder.embed.assert_not_called()
 
 
-
-
 # ----- EMBEDDING QUALITY (real model) -----
+
 
 # EMB-8 (Integration): a question is closer to a related text than to an unrelated one,
 # so the retrieval service can find the right MARP passages.

@@ -18,5 +18,3 @@ class Embedder:
     def embed(self, texts):
         vectors = self.model.encode(texts, normalize_embeddings=True)
         return vectors.tolist()
-    
-    

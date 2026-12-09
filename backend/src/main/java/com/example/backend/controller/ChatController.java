@@ -1,7 +1,10 @@
 package com.example.backend.controller;
 
+import com.example.backend.dto.chat.ChatResponse;
+import com.example.backend.dto.chat.CreateChatRequest;
+import com.example.backend.model.Chat;
+import com.example.backend.service.ChatService;
 import java.util.List;
-
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,52 +15,42 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.backend.dto.chat.ChatResponse;
-import com.example.backend.dto.chat.CreateChatRequest;
-import com.example.backend.model.Chat;
-import com.example.backend.service.ChatService;
-
 @RestController
 @RequestMapping("/api/chats")
 public class ChatController {
 
-    private final ChatService chatService;
+  private final ChatService chatService;
 
-    public ChatController(ChatService chatService) {
-        this.chatService = chatService;
-    }
+  public ChatController(ChatService chatService) {
+    this.chatService = chatService;
+  }
 
-    @GetMapping
-    public ResponseEntity<List<ChatResponse>> getAllChats() {
-        return ResponseEntity.ok(
-                chatService.getAllChats());
-    }
+  @GetMapping
+  public ResponseEntity<List<ChatResponse>> getAllChats() {
+    return ResponseEntity.ok(chatService.getAllChats());
+  }
 
-    @GetMapping("/{id}")
-    public ChatResponse getChatById(@PathVariable Long id) {
-        return chatService.getChatById(id);
-    }
+  @GetMapping("/{id}")
+  public ChatResponse getChatById(@PathVariable Long id) {
+    return chatService.getChatById(id);
+  }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteChatById(@PathVariable Long id) {
-        chatService.deleteChatById(id);
-        return ResponseEntity.noContent().build();
-    }
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> deleteChatById(@PathVariable Long id) {
+    chatService.deleteChatById(id);
+    return ResponseEntity.noContent().build();
+  }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<ChatResponse> updateChatById(
-            @PathVariable Long id,
-            @RequestBody CreateChatRequest request) {
-        return ResponseEntity.ok(
-                chatService.updateChatById(id, request));
-    }
+  @PutMapping("/{id}")
+  public ResponseEntity<ChatResponse> updateChatById(
+      @PathVariable Long id, @RequestBody CreateChatRequest request) {
+    return ResponseEntity.ok(chatService.updateChatById(id, request));
+  }
 
-    @PostMapping
-    public ResponseEntity<ChatResponse> createChat(@RequestBody CreateChatRequest request) {
-        Chat chat = chatService.saveChat(request);
+  @PostMapping
+  public ResponseEntity<ChatResponse> createChat(@RequestBody CreateChatRequest request) {
+    Chat chat = chatService.saveChat(request);
 
-        return ResponseEntity
-                .status(201)
-                .body(new ChatResponse(chat));
-    }
+    return ResponseEntity.status(201).body(new ChatResponse(chat));
+  }
 }

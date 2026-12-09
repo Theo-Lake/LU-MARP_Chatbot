@@ -55,6 +55,10 @@ async def ingest_documents():
         DOCUMENT_EXTRACTED_QUEUE,
         [DocumentExtracted(document=document) for document in documents],
     )
-    logger.info("Published %s DocumentDiscovered and %s DocumentExtracted events", len(links), len(documents))
+    logger.info(
+        "Published %s DocumentDiscovered and %s DocumentExtracted events",
+        len(links),
+        len(documents),
+    )
 
     return IngestResponse(documents=documents, failed=failed)

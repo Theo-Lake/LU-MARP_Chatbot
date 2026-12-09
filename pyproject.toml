@@ -1,0 +1,21 @@
+# Code quality settings for all Python services.
+# Ruff is used as both the linter (instead of flake8) and the formatter (instead of black + isort).
+#
+# Check:  ruff check .  and  ruff format --check .
+# Fix:    ruff check --fix .  and  ruff format .
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# Only the Python services are checked.
+extend-exclude = ["frontend", "backend"]
+
+[tool.ruff.lint]
+# E/W = pycodestyle (PEP 8), F = pyflakes (unused imports, undefined names), I = import sorting
+select = ["E", "W", "F", "I"]
+# Long lines are left to the formatter (long URLs and strings cannot be split).
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+# Every service has its own "app" package.
+known-first-party = ["app"]

@@ -13,7 +13,7 @@ export interface AnswerPick {
   selector: 'app-message-list',
   imports: [TextBubble],
   templateUrl: './messageList.html',
-  styleUrl: './messageList.css'
+  styleUrl: './messageList.css',
 })
 export class MessageList {
   @Input() messages: ChatMessage[] = [];

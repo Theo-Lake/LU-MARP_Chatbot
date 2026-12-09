@@ -8,7 +8,7 @@ import { IconButton } from '../iconButton/iconButton';
   selector: 'app-chat-input',
   imports: [FormsModule, IconButton],
   templateUrl: './chatInput.html',
-  styleUrl: './chatInput.css'
+  styleUrl: './chatInput.css',
 })
 export class ChatInput {
   // While a reply is loading, keep what the user typed instead of sending (and clearing) it.

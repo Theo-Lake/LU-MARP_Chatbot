@@ -4,16 +4,15 @@ import java.util.List;
 
 public class SearchResponse {
 
-    private List<SearchResult> results;
+  private List<SearchResult> results;
 
-    public SearchResponse() {
-    }
+  public SearchResponse() {}
 
-    public List<SearchResult> getResults() {
-        return results;
-    }
+  public List<SearchResult> getResults() {
+    return results;
+  }
 
-    public void setResults(List<SearchResult> results) {
-        this.results = results;
-    }
+  public void setResults(List<SearchResult> results) {
+    this.results = results;
+  }
 }

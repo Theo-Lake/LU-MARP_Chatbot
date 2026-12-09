@@ -12,6 +12,7 @@ class Document(BaseModel):
     published: str | None
     pages: list[Page]
 
+
 class FailedDownload(BaseModel):
     title: str
     url: str
