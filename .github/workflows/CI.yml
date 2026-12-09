@@ -52,6 +52,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      - run: ./mvnw spotless:check
       - run: ./mvnw test
 
   python-services:
