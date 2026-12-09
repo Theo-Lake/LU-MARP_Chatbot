@@ -18,6 +18,9 @@ def test_listing_parser_finds_pdf_links():
     links = parse_pdf_links(html, BASE_URL)
 
     assert links == [
-        {"title": "Recognition of Prior Learning", "url": "https://www.lancaster.ac.uk/media/RPL.pdf"},
+        {
+            "title": "Recognition of Prior Learning",
+            "url": "https://www.lancaster.ac.uk/media/RPL.pdf",
+        },
         {"title": "Academic Appeals", "url": "https://www.lancaster.ac.uk/media/Appeals.PDF"},
     ]

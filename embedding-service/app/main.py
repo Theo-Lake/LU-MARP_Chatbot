@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 
 from app.config import INDEXING_ENABLED, MODEL_NAME
-from app.embedder import Embedder
 from app.consumer import run_consumer
+from app.embedder import Embedder
 from app.schemas import (
     ChunkEmbedding,
     ChunksRequest,

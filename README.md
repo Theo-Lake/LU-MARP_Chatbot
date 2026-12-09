@@ -1,6 +1,6 @@
 # MARP-Guide
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/Theo-Lake/LU-MARP_Chatbot/actions/workflows/CI.yml/badge.svg)](https://github.com/Theo-Lake/LU-MARP_Chatbot/actions/workflows/CI.yml)
 [![codecov](https://codecov.io/gh/OWNER/REPO/branch/main/graph/badge.svg)](https://codecov.io/gh/OWNER/REPO)
 
 A chatbot that answers questions about Lancaster University's

@@ -13,11 +13,19 @@ export function renderMarkdown(text: string): string {
 export function citationsToMarkdown(text: string): string {
   return text.replace(
     CITATION,
-    (_match, title: string, page: string, pageNumber: string, url: string, offset: number, whole: string) => {
+    (
+      _match,
+      title: string,
+      page: string,
+      pageNumber: string,
+      url: string,
+      offset: number,
+      whole: string,
+    ) => {
       const href = url.includes('#') ? url : `${url}#page=${pageNumber}`;
       const space = offset > 0 && /[^\s(*_~]/.test(whole[offset - 1]) ? ' ' : '';
       return `${space}[${title.trim()}, ${page.trim()}](${safeForMarkdown(href)})`;
-    }
+    },
   );
 }
 

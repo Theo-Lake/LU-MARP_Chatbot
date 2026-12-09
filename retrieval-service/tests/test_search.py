@@ -32,7 +32,9 @@ def qdrant_result():
 def test_search_returns_chunks_with_citation_data():
     with (
         patch("httpx.AsyncClient.post", AsyncMock(return_value=embedding_response())),
-        patch("app.main.qdrant.query_points", AsyncMock(return_value=qdrant_result())) as query_points,
+        patch(
+            "app.main.qdrant.query_points", AsyncMock(return_value=qdrant_result())
+        ) as query_points,
     ):
         response = TestClient(app).post("/search", json={"query": "How do I appeal?", "k": 3})
 
@@ -57,7 +59,10 @@ def test_search_returns_chunks_with_citation_data():
 # RET-2 (Unit): if the embedding service is down, the search answers 503 instead of crashing
 def test_search_returns_503_when_embedding_service_is_down():
     with (
-        patch("httpx.AsyncClient.post", AsyncMock(side_effect=httpx.ConnectError("embedding service down"))),
+        patch(
+            "httpx.AsyncClient.post",
+            AsyncMock(side_effect=httpx.ConnectError("embedding service down")),
+        ),
         patch("app.main.qdrant.query_points", AsyncMock()) as query_points,
     ):
         response = TestClient(app).post("/search", json={"query": "How do I appeal?"})

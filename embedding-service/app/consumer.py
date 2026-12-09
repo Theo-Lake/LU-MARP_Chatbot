@@ -27,7 +27,7 @@ async def consume(embedder):
                     async with message.process(requeue=False):
                         event = json.loads(message.body)
                         chunks = event["chunks"]
-                        
+
                         texts = [chunk["text"] for chunk in chunks]
                         vectors = await asyncio.to_thread(embedder.embed, texts) if texts else []
 
@@ -50,7 +50,9 @@ async def consume(embedder):
                             routing_key=CHUNKS_EMBEDDED_QUEUE,
                         )
 
-                        logger.info("Embedded %s chunks from %s", len(chunks), event["document"]["title"])
+                        logger.info(
+                            "Embedded %s chunks from %s", len(chunks), event["document"]["title"]
+                        )
                 except Exception:
                     logger.exception("Failed to embed a document, message skipped")
 

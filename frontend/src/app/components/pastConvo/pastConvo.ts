@@ -5,7 +5,7 @@ let nextId = 0;
 @Component({
   selector: 'app-past-convo',
   templateUrl: './pastConvo.html',
-  styleUrl: './pastConvo.css'
+  styleUrl: './pastConvo.css',
 })
 export class PastConvo {
   @Input({ required: true }) title = '';
