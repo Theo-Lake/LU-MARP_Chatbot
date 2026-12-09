@@ -1,6 +1,6 @@
-<article
-  class="bubble"
-  [class.bubble--assistant]="role === 'assistant'"
-  [class.bubble--user]="role === 'user'"
-  [attr.aria-label]="role === 'user' ? 'Your message' : 'Assistant message'"
->{{ text }}</article>
+@if (role === 'assistant') {
+  <!-- [innerHTML] is sanitized by Angular, so unsafe HTML in a reply is removed. -->
+  <article class="bubble bubble--assistant markdown" aria-label="Assistant message" [innerHTML]="html"></article>
+} @else {
+  <article class="bubble bubble--user" aria-label="Your message">{{ plainText }}</article>
+}

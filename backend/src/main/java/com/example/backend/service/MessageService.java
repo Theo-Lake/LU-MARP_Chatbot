@@ -15,6 +15,7 @@ import com.example.backend.client.RetrievalClient;
 import com.example.backend.dto.LLMproxy.CreateLLMproxyRequest;
 import com.example.backend.dto.LLMproxy.LLMproxyResponse;
 import com.example.backend.dto.message.CreateMessageRequest;
+import com.example.backend.dto.LLMproxy.CreateCouncilRequest;
 import com.example.backend.dto.message.MessageResponse;
 import com.example.backend.dto.retrieval.CreateSearchRequest;
 import com.example.backend.dto.retrieval.SearchResponse;
@@ -58,13 +59,105 @@ public class MessageService {
     public List<MessageResponse> createMessage(Long chatId, CreateMessageRequest request) {
 
         Chat chat = chatRepository.findById(chatId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        boolean isFirstMessage = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId).isEmpty();
         Message messageUser = messageRepository
-                .save(new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
+        .save(new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
+
+        List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
+
+        CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
+        proxyRequest.setMessages(proxyMessages);
+        proxyRequest.setModel(request.getModel());
+        LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
+        log.info("Chat {}: answered by {}", chatId, response.getModel());
+        Message messageAssistant = messageRepository
+                .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
+                
+        if (isFirstMessage) {
+            generateTitle(chat, request.getContent(), request.getModel());
+        }
+
+        return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
+    }
+
+    // Asks 2 models the same question. The answers are NOT saved: the user picks one first.
+    public List<LLMproxyResponse> askCouncil(Long chatId, CreateMessageRequest request) {
+
+        List<String> models = request.getModels();
+        if (models == null || models.isEmpty() || models.size() > 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose 1 or 2 models for the council");
+        }
+
+        Chat chat = chatRepository.findById(chatId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        boolean isFirstMessage = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId).isEmpty();
+        messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
+
+        CreateCouncilRequest councilRequest = new CreateCouncilRequest();
+        councilRequest.setMessages(buildPrompt(chatId, request.getContent()));
+        councilRequest.setModels(models);
+        List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
+        log.info("Chat {}: council of {} models answered", chatId, answers.size());
+
+        if (isFirstMessage) {
+            generateTitle(chat, request.getContent(), models.get(0));
+        }
+
+        return answers;
+    }
+
+    public MessageResponse chooseAnswer(Long chatId, CreateMessageRequest request){
+        Chat chat = chatRepository.findById(chatId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
+        
+        Message choice = messageRepository.save(new Message(request.getContent(), chat, MessageRole.assistant, request.getModel()));
+
+        return new MessageResponse(choice);
+    }
+
+    private void generateTitle(Chat chat, String question, String model) {
+        ProxyMessage instruction = new ProxyMessage();
+        instruction.setRole(MessageRole.system);
+        instruction.setContent(
+                "Write a short title in few words that describes the question asked by the user below. Reply with only the title, without any quotes or full stop.");
+
+        ProxyMessage userQuestion = new ProxyMessage();
+        userQuestion.setRole(MessageRole.user);
+        userQuestion.setContent(question);
+
+        CreateLLMproxyRequest titleRequest = new CreateLLMproxyRequest();
+        titleRequest.setMessages(List.of(instruction, userQuestion));
+        titleRequest.setModel(model);
+        
+        String title;
+        try {
+            LLMproxyResponse response = llmProxyClient.generate(titleRequest);
+            title = response.getContent();
+        } catch (RestClientException e) {
+            log.warn("Title generation failed, using the question instead: {}", e.getMessage());
+            title = question;
+        }
+
+        if (title == null || title.isBlank()) {
+            title = question;
+        }
+        title = title.replace("\"", "").trim();
+        if (title.length() > 50) {
+            title = title.substring(0, 50).trim();
+        }
+
+        chat.setTitle(title);
+        chatRepository.save(chat);
+        log.info("Chat {}: titled '{}'", chat.getId(), title);
+    }
+
+    // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.
+    private List<ProxyMessage> buildPrompt(Long chatId, String question) {
 
         List<SearchResult> results;
         try {
-            SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(request.getContent(), 5));
+            SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(question, 5));
             results = searchResponse.getResults();
         } catch (RestClientException e) {
             log.warn("Retrieval failed, answering without MARP context: {}", e.getMessage());
@@ -112,15 +205,7 @@ public class MessageService {
         // instead of just creating a new data type and adding a new data structure,
         // cost is time and space complexity. Of course in this s
 
-        CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
-        proxyRequest.setMessages(proxyMessages);
-        proxyRequest.setModel(request.getModel());
-        LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
-        log.info("Chat {}: {} chunks retrieved, answered by {}", chatId, results == null ? 0 : results.size(), response.getModel());
-        Message messageAssistant = messageRepository
-                .save(new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
-
-        return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
+        log.info("Chat {}: {} chunks retrieved", chatId, results == null ? 0 : results.size());
+        return proxyMessages;
     }
-
 }

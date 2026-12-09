@@ -36,17 +36,20 @@
             [active]="selectedConversation() === conversation.id"
             (selected)="selectConversation(conversation.id)"
             (deleted)="deleteConversation(conversation.id)"
+            (renamed)="renameConversation(conversation.id, $event)"
           />
         }
       </nav>
       <div class="model-controls">
         <app-model-selector
           [open]="modelSelectorOpen"
-          [selectedModel]="selectedModel"
+          [selectedModel]="selectedModel()"
+          [councilModels]="councilModels()"
           (modelSelected)="selectModel($event)"
+          (councilModelsChange)="councilModels.set($event)"
         />
         <app-button
-          [text]="selectedModelLabel"
+          [text]="selectedModelLabel()"
           (clicked)="modelSelectorOpen = !modelSelectorOpen"
         />
       </div>
@@ -64,10 +67,10 @@
           <h2 id="greeting-title">How may I help you?</h2>
         </section>
       } @else {
-        <app-message-list [messages]="messages()" [isLoading]="isLoading()" />
+        <app-message-list [messages]="messages()" [loadingModels]="loadingModels()" (picked)="pickAnswer($event)" />
       }
 
-      <app-chat-input (messageSent)="sendMessage($event)" />
+      <app-chat-input [busy]="!canSend()" (messageSent)="sendMessage($event)" />
     </main>
   </div>
 </div>
