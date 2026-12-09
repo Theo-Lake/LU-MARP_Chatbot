@@ -1,4 +1,6 @@
-package com.example.backend.service;
+package com.example.backend.unit.service;
+
+import com.example.backend.service.ChatService;
 
 import java.util.Optional;
 

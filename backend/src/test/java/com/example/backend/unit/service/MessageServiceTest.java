@@ -1,4 +1,6 @@
-package com.example.backend.service;
+package com.example.backend.unit.service;
+
+import com.example.backend.service.MessageService;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,11 +30,11 @@ import com.example.backend.model.MessageRole;
 import com.example.backend.model.ProxyMessage;
 import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
-import static com.example.backend.support.TestData.chat;
-import static com.example.backend.support.TestData.llmResponse;
-import static com.example.backend.support.TestData.messageRequest;
-import static com.example.backend.support.TestData.searchResponse;
-import static com.example.backend.support.TestData.searchResult;
+import static com.example.backend.unit.support.TestData.chat;
+import static com.example.backend.unit.support.TestData.llmResponse;
+import static com.example.backend.unit.support.TestData.messageRequest;
+import static com.example.backend.unit.support.TestData.searchResponse;
+import static com.example.backend.unit.support.TestData.searchResult;
 
 @ExtendWith(MockitoExtension.class)
 public class MessageServiceTest {

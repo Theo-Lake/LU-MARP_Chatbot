@@ -1,4 +1,6 @@
-package com.example.backend.controller;
+package com.example.backend.unit.controller;
+
+import com.example.backend.controller.ChatController;
 
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
