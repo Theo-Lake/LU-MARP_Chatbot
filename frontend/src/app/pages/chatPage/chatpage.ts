@@ -142,26 +142,24 @@ export class Chatpage implements OnInit {
     if (this.canSend() == false) {
       return;
     }
-    
+
     const chatId = this.selectedConversation();
 
     if (chatId !== null) {
       this.sendToChat(chatId, text);
       return;
     }
-    this.chatService.createChat({ title: 'New chat'}).subscribe({
+    this.chatService.createChat({ title: 'New chat' }).subscribe({
       next: (chat) => {
         this.conversations.update((list) => [chat, ...list]);
         this.selectedConversation.set(chat.id);
         this.sendToChat(chat.id, text);
-      }, 
+      },
       error: () => this.showAssistantError('Could not start a new chat. Please try again.'),
-
-    })
+    });
   }
 
   private sendToChat(chatId: number, text: string): void {
-    
     const isFirstMessage = this.messages().length === 0;
     this.messages.update((list) => [...list, { text, role: 'user' }]);
     if (this.isCouncil()) {
@@ -194,7 +192,11 @@ export class Chatpage implements OnInit {
   }
 
   private updateChatTitle(chatId: number): void {
-    this.chatService.getChatById(chatId).subscribe((chat) => this.conversations.update((list) => list.map((c) => (c.id === chatId ? chat : c))))
+    this.chatService
+      .getChatById(chatId)
+      .subscribe((chat) =>
+        this.conversations.update((list) => list.map((c) => (c.id === chatId ? chat : c))),
+      );
   }
   // AI Council: both models answer. The backend saves the question but not the answers:
   // an answer is only saved once the user picks it (see pickAnswer).
@@ -219,7 +221,10 @@ export class Chatpage implements OnInit {
           // Only one model answered: nothing to pick, so save and show it as a normal answer,
           // with a note saying which model failed. The llm-proxy leaves failed models out.
           const answer = answers[0];
-          const failed = asked.filter((m) => m !== answer.model).map(modelLabel).join(' and ');
+          const failed = asked
+            .filter((m) => m !== answer.model)
+            .map(modelLabel)
+            .join(' and ');
           this.saveAnswer(chatId, answer);
           this.messages.update((list) => [
             ...list,

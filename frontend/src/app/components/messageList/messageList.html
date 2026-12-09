@@ -16,7 +16,11 @@
               <div class="comparison-answer">
                 <app-text-bubble [text]="choice.text" role="assistant" />
                 <p class="message-model">{{ modelLabel(choice.model) }}</p>
-                <button class="comparison-pick" type="button" (click)="pick(messageIndex, choiceIndex)">
+                <button
+                  class="comparison-pick"
+                  type="button"
+                  (click)="pick(messageIndex, choiceIndex)"
+                >
                   Use this answer
                 </button>
               </div>

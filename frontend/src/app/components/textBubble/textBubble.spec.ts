@@ -17,7 +17,10 @@ describe('TextBubble', () => {
   });
 
   it('removes unsafe HTML from assistant replies', () => {
-    const bubble = render('assistant', 'Hi <img src="x" onerror="alert(1)"> <a href="javascript:alert(1)">x</a>');
+    const bubble = render(
+      'assistant',
+      'Hi <img src="x" onerror="alert(1)"> <a href="javascript:alert(1)">x</a>',
+    );
     expect(bubble.innerHTML).not.toContain('onerror');
     // Angular disables javascript: links by prefixing them with "unsafe:", so clicking does nothing.
     expect(bubble.querySelector('a')?.getAttribute('href')).toMatch(/^unsafe:/);

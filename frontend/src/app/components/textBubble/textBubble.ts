@@ -6,7 +6,7 @@ export type TextBubbleRole = 'assistant' | 'user';
 @Component({
   selector: 'app-text-bubble',
   templateUrl: './textBubble.html',
-  styleUrl: './textBubble.css'
+  styleUrl: './textBubble.css',
 })
 export class TextBubble {
   @Input() role: TextBubbleRole = 'assistant';

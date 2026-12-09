@@ -18,12 +18,14 @@ export class MessageService {
     return this.http.post<MessageResponse[]>(`${this.baseUrl}/${chatId}/messages`, request);
   }
 
-  askCouncil(request: CreateMessageRequest, chatId: number){
+  askCouncil(request: CreateMessageRequest, chatId: number) {
     return this.http.post<CouncilAnswer[]>(`${this.baseUrl}/${chatId}/messages/council`, request);
   }
 
-  chooseCouncilAnswer(request: CreateMessageRequest, chatId: number){
-    return this.http.post<MessageResponse>(`${this.baseUrl}/${chatId}/messages/council/choose`, request);
+  chooseCouncilAnswer(request: CreateMessageRequest, chatId: number) {
+    return this.http.post<MessageResponse>(
+      `${this.baseUrl}/${chatId}/messages/council/choose`,
+      request,
+    );
   }
-
 }
