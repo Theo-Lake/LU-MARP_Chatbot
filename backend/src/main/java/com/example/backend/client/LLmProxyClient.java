@@ -1,5 +1,6 @@
 package com.example.backend.client;
 
+import org.springframework.beans.factory.annotation.Value;
 import java.util.List;
 
 import org.springframework.core.ParameterizedTypeReference;
@@ -12,7 +13,12 @@ import com.example.backend.dto.LLMproxy.CreateLLMproxyRequest;
 @Component
 public class LLmProxyClient {
 
-    private final RestClient restClient = RestClient.create("http://llmproxy:8000");
+    private final RestClient restClient;
+
+    // The URL comes from app.llm-proxy-url in application.yaml (env var LLM_PROXY_URL).
+    public LLmProxyClient(@Value("${app.llm-proxy-url}") String baseUrl) {
+        this.restClient = RestClient.create(baseUrl);
+    }
 
     public LLMproxyResponse generate(CreateLLMproxyRequest request) {
         return restClient.post().uri("/llm/generate").body(request).retrieve().body(LLMproxyResponse.class);

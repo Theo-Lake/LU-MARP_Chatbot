@@ -1,10 +1,14 @@
+import os
 import httpx
 import asyncio
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 
 
-URL = "https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/"
+URL = os.getenv(
+    "MARP_URL",
+    "https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/",
+)
 
 #TODO make URL dynamic and inputs dynamic 
 
