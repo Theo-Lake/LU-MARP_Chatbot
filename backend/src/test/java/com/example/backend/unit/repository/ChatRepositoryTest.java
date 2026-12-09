@@ -20,7 +20,7 @@ public class ChatRepositoryTest {
     @Autowired private MessageRepository messageRepository;
     
     @Test
-    public void deleteChat_chatWithMessages_deleteChatAndMessages() {
+    void deleteChat_chatWithMessages_deleteChatAndMessages() {
         
         Chat chat = chatRepository.save(new Chat("Late submissions"));
         messageRepository.save(new Message("Can I submit late?", chat, MessageRole.user, null));
