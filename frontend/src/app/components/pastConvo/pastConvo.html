@@ -1,13 +1,39 @@
 <div class="conversation-item" [class.conversation-item--active]="active">
-  <button class="conversation-select" type="button" (click)="selected.emit()">
-    <span class="conversation-title">{{ title }}</span>
-  </button>
-  <button
-    class="conversation-delete"
-    type="button"
-    aria-label="Delete conversation"
-    (click)="deleted.emit()"
-  >
-    <span aria-hidden="true">x</span>
-  </button>
+  @if (editing) {
+    <form class="conversation-rename" (submit)="$event.preventDefault(); commitRename()">
+      <label class="sr-only" [attr.for]="inputId">Rename conversation</label>
+      <input
+        #renameInput
+        class="conversation-rename-input"
+        type="text"
+        [id]="inputId"
+        [value]="draftTitle"
+        (input)="draftTitle = renameInput.value"
+        (keydown.escape)="cancelRename()"
+        (blur)="commitRename()"
+      />
+    </form>
+  } @else {
+    <button class="conversation-select" type="button" (click)="selected.emit()">
+      <span class="conversation-title">{{ title }}</span>
+    </button>
+    <div class="conversation-actions">
+      <button
+        class="conversation-action"
+        type="button"
+        aria-label="Rename conversation"
+        (click)="startRename()"
+      >
+        <span aria-hidden="true">✎</span>
+      </button>
+      <button
+        class="conversation-action conversation-action--danger"
+        type="button"
+        aria-label="Delete conversation"
+        (click)="deleted.emit()"
+      >
+        <span aria-hidden="true">🗑</span>
+      </button>
+    </div>
+  }
 </div>

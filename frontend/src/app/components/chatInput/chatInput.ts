@@ -1,6 +1,6 @@
 // todo add functionality
 
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IconButton } from '../iconButton/iconButton';
 
@@ -8,9 +8,11 @@ import { IconButton } from '../iconButton/iconButton';
   selector: 'app-chat-input',
   imports: [FormsModule, IconButton],
   templateUrl: './chatInput.html',
-  styleUrl: './chatInput.css'
+  styleUrl: './chatInput.css',
 })
 export class ChatInput {
+  // While a reply is loading, keep what the user typed instead of sending (and clearing) it.
+  @Input() busy = false;
   @Output() messageSent = new EventEmitter<string>();
 
   question = '';
@@ -18,7 +20,7 @@ export class ChatInput {
   sendMessage(): void {
     const text = this.question.trim();
 
-    if (!text) {
+    if (!text || this.busy) {
       return;
     }
 

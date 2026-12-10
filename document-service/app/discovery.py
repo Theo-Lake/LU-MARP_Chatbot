@@ -1,18 +1,20 @@
-import httpx
 import asyncio
-from bs4 import BeautifulSoup
+import os
 from urllib.parse import urljoin
 
+import httpx
+from bs4 import BeautifulSoup
 
-URL = "https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/"
+URL = os.getenv(
+    "MARP_URL",
+    "https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/",
+)
 
-#TODO make URL dynamic and inputs dynamic 
+# TODO make URL dynamic and inputs dynamic
+
 
 async def fetch_html(url):
-    async with httpx.AsyncClient(
-            follow_redirects=True,
-            timeout=10.0
-        ) as client:
+    async with httpx.AsyncClient(follow_redirects=True, timeout=10.0) as client:
         response = await client.get(url)
         response.raise_for_status()
         return response.text

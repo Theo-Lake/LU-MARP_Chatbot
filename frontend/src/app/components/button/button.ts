@@ -7,7 +7,7 @@ type ButtonType = 'button' | 'submit' | 'reset';
 @Component({
   selector: 'app-button',
   templateUrl: './button.html',
-  styleUrl: './button.css'
+  styleUrl: './button.css',
 })
 export class Button {
   @Input({ required: true }) text = '';

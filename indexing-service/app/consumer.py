@@ -1,57 +1,53 @@
 import asyncio
-import json
 import logging
 
 import aio_pika
 
-from app.chunker import chunk_document
 from app.config import (
+    CHUNKS_EMBEDDED_QUEUE,
     CHUNKS_INDEXED_QUEUE,
     COLLECTION_NAME,
-    DOCUMENT_EXTRACTED_QUEUE,
-    MAX_BATCH_SIZE,
     QDRANT_URL,
     RABBITMQ_URL,
 )
-from app.schemas import ChunksIndexed
+from app.schemas import ChunksEmbedded, ChunksIndexed
 from app.vector_store import VectorStore
 
 logger = logging.getLogger(__name__)
 
 
-async def index_document(document, embedder, store):
-    chunks = chunk_document(document)
+async def index_event(event, store):
+    # A document without text has no chunks, so there is nothing to save.
+    if event.chunks:
+        await store.ensure_collection(event.dimension)
 
-    for start in range(0, len(chunks), MAX_BATCH_SIZE):
-        batch = chunks[start:start + MAX_BATCH_SIZE]
-        # The model is CPU work, so it runs in a thread and does not block the server.
-        vectors = await asyncio.to_thread(embedder.embed, [chunk["text"] for chunk in batch])
-        await store.upsert(batch, vectors)
+        chunks = [chunk.model_dump(exclude={"embedding"}) for chunk in event.chunks]
+        vectors = [chunk.embedding for chunk in event.chunks]
+        await store.upsert(chunks, vectors)
 
-    logger.info("Indexed %s chunks from %s", len(chunks), document["title"])
-    return len(chunks)
+    logger.info("Indexed %s chunks from %s", len(event.chunks), event.document.title)
+    return len(event.chunks)
 
 
-async def consume(embedder, store):
+async def consume(store):
     connection = await aio_pika.connect_robust(RABBITMQ_URL)
 
     async with connection:
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=1)
-        queue = await channel.declare_queue(DOCUMENT_EXTRACTED_QUEUE, durable=True)
+        queue = await channel.declare_queue(CHUNKS_EMBEDDED_QUEUE, durable=True)
         await channel.declare_queue(CHUNKS_INDEXED_QUEUE, durable=True)
 
         async with queue.iterator() as messages:
             async for message in messages:
                 try:
                     async with message.process(requeue=False):
-                        event = json.loads(message.body)
-                        document = event["document"]
-                        chunk_count = await index_document(document, embedder, store)
+                        event = ChunksEmbedded.model_validate_json(message.body)
+                        chunk_count = await index_event(event, store)
 
                         indexed = ChunksIndexed(
-                            title=document["title"],
-                            url=document["url"],
+                            title=event.document.title,
+                            url=event.document.url,
                             chunk_count=chunk_count,
                             collection=COLLECTION_NAME,
                         )
@@ -67,15 +63,15 @@ async def consume(embedder, store):
                     logger.exception("Failed to index a document, message skipped")
 
 
-async def run_indexer(embedder):
+async def run_consumer():
     store = VectorStore(QDRANT_URL, COLLECTION_NAME)
 
     # Retry until RabbitMQ and Qdrant are reachable.
     while True:
         try:
-            await store.ensure_collection(embedder.dimension)
-            logger.info("Indexer listening on queue %s", DOCUMENT_EXTRACTED_QUEUE)
-            await consume(embedder, store)
+            await store.client.get_collections()
+            logger.info("Indexer listening on queue %s", CHUNKS_EMBEDDED_QUEUE)
+            await consume(store)
         except Exception:
             logger.exception("Indexer stopped, retrying in 5 seconds")
             await asyncio.sleep(5)

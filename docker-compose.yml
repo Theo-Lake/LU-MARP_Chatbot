@@ -32,6 +32,8 @@ services:
       target: test
     container_name: LU-MARP_CHATBOT-backend-tests
     command: ["./mvnw", "test"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://database:5432/chatbot}
     depends_on:
       database:
         condition: service_healthy
@@ -42,6 +44,11 @@ services:
     build:
       context: ./backend
     container_name: LU-MARP_CHATBOT-backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://database:5432/chatbot}
+      LLM_PROXY_URL: ${LLM_PROXY_URL:-http://llmproxy:8000}
+      RETRIEVAL_SERVICE_URL: ${RETRIEVAL_SERVICE_URL:-http://retrieval-service:8003}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:4200}
     ports:
       - "8080:8080"
     depends_on:
@@ -53,6 +60,13 @@ services:
         condition: service_healthy
       retrieval-service:
         condition: service_healthy
+    # Spring Actuator answers 200 when the app is up AND can reach the database.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      start_period: 60s
+      timeout: 5s
+      retries: 5
     networks:
       - chatbot-network
 
@@ -63,7 +77,15 @@ services:
     ports:
       - "4200:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    # Nginx answers 200 when it is serving the Angular app.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 10s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
     networks:
       - chatbot-network
 
@@ -114,7 +136,7 @@ services:
       context: ./document-service
     container_name: LU-MARP_CHATBOT-document-service
     environment:
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -129,14 +151,10 @@ services:
     container_name: LU-MARP_CHATBOT-embedding-service
     environment:
       INDEXING_ENABLED: "true"
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      QDRANT_URL: http://qdrant:6333
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
     depends_on:
       rabbitmq:
         condition: service_healthy
-      qdrant:
-        condition: service_started
-
     ports:
       - "8002:8002"
     healthcheck:
@@ -154,13 +172,57 @@ services:
     networks:
       - chatbot-network
 
+  chunking-service:
+    build:
+      context: ./chunking-service
+    container_name: LU-MARP_CHATBOT-chunking-service
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8004:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - chatbot-network
+
+  
+  indexing-service:
+    build:
+      context: ./indexing-service
+    container_name: LU-MARP_CHATBOT-indexing-service
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    ports:
+      - "8005:8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - chatbot-network
+
   retrieval-service:
     build:
       context: ./retrieval-service
     container_name: LU-MARP_CHATBOT-retrieval-service
     environment:
-      EMBEDDING_SERVICE_URL: http://embedding-service:8002
-      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_SERVICE_URL: ${EMBEDDING_SERVICE_URL:-http://embedding-service:8002}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
     depends_on:
       embedding-service:
         condition: service_healthy

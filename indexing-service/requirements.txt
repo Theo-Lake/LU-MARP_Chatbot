@@ -1,0 +1,31 @@
+# ----- EXPLANATION -----
+# This file contains the Python dependencies required by the Indexing Service.
+#
+# The dependencies are installed inside the Docker container using:
+#     pip install --no-cache-dir -r requirements.txt
+#
+#
+# ----- FASTAPI -----
+# Used to create the REST API (the /health endpoint) for the Indexing Service.
+fastapi
+
+
+# ----- UVICORN -----
+# ASGI server used to run the FastAPI application on port 8005.
+uvicorn
+
+
+# ----- QDRANT-CLIENT -----
+# Used to save the embeddings in the Qdrant vector database.
+qdrant-client
+
+
+# ----- AIO-PIKA -----
+# Used to read the chunks.embedded events from RabbitMQ
+# and to send the chunks.indexed events.
+aio-pika
+
+
+# ----- PYTEST -----
+# Used to run the automated tests for the Indexing Service.
+pytest

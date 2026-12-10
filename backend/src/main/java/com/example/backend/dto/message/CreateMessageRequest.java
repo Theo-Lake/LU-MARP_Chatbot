@@ -1,34 +1,43 @@
 package com.example.backend.dto.message;
 
 import com.example.backend.model.MessageRole;
+import java.util.List;
 
 public class CreateMessageRequest {
-    private String content;
-    private MessageRole role;
-    private String model;
+  private String content;
+  private MessageRole role;
+  private String model;
+  private List<String> models; // used by the council: the 2 models to compare
 
-    public String getContent() {
-        return content;
-    }
+  public List<String> getModels() {
+    return models;
+  }
 
-    public void setContent(String content) {
-        this.content = content;
-    }
+  public void setModels(List<String> models) {
+    this.models = models;
+  }
 
-    public String getModel() {
-        return model;
-    }
+  public String getContent() {
+    return content;
+  }
 
-    public void setModel(String model) {
-        this.model = model;
-    }
+  public void setContent(String content) {
+    this.content = content;
+  }
 
-    public MessageRole getRole() {
-        return role;
-    }
+  public String getModel() {
+    return model;
+  }
 
-    public void setRole(MessageRole role) {
-        this.role = role;
-    }
+  public void setModel(String model) {
+    this.model = model;
+  }
 
+  public MessageRole getRole() {
+    return role;
+  }
+
+  public void setRole(MessageRole role) {
+    this.role = role;
+  }
 }

@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 
 from app.config import INDEXING_ENABLED, MODEL_NAME
+from app.consumer import run_consumer
 from app.embedder import Embedder
-from app.indexer import run_indexer
 from app.schemas import (
     ChunkEmbedding,
     ChunksRequest,
@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
     indexer_task = None
     if INDEXING_ENABLED:
         # Runs in the background next to the API.
-        indexer_task = asyncio.create_task(run_indexer(app.state.embedder))
+        indexer_task = asyncio.create_task(run_consumer(app.state.embedder))
 
     yield
 

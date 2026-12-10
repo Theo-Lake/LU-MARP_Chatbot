@@ -1,38 +1,59 @@
 package com.example.backend.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
 
 @Entity
 @Table(name = "chats")
 public class Chat {
 
-    public Chat () {}
-    public Chat (String title) {this.title = title;}
+  public Chat() {}
 
-    @Id 
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  public Chat(String title) {
+    this.title = title;
+  }
 
-    private String title;
-    private LocalDateTime createdAt;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    public Long getId () {return id;}
+  private String title;
+  private LocalDateTime createdAt;
 
-    public String getTitle () {return title;}
-    public void setTitle (String title) {this.title = title;}
+  public Long getId() {
+    return id;
+  }
 
-    public LocalDateTime getCreatedAt () {return createdAt;}
-    @PrePersist
-    protected void setCreationTime () {createdAt = LocalDateTime.now();}
+  public String getTitle() {
+    return title;
+  }
 
-    
-    @OneToMany(mappedBy = "chat")
-    private List<Message> messages = new ArrayList<>();
+  public void setTitle(String title) {
+    this.title = title;
+  }
 
-    public List<Message> getMessages () {return messages;}
+  public LocalDateTime getCreatedAt() {
+    return createdAt;
+  }
 
+  @PrePersist
+  protected void setCreationTime() {
+    createdAt = LocalDateTime.now();
+  }
+
+  @OneToMany(mappedBy = "chat", cascade = CascadeType.REMOVE)
+  private List<Message> messages = new ArrayList<>();
+
+  public List<Message> getMessages() {
+    return messages;
+  }
 }
