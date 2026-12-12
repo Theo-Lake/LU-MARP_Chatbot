@@ -88,8 +88,9 @@ public class MessageService {
     return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
   }
 
-  // Asks 2 models the same question. The answers are NOT saved: the user picks one first.
-  public List<LLMproxyResponse> askCouncil(Long chatId, CreateMessageRequest request) {
+  // Asks 2 models the same question. The llm-proxy judge puts the better answer first.
+  // Both are saved: the judge's choice is shown, the other one is kept for the user to view.
+  public List<MessageResponse> askCouncil(Long chatId, CreateMessageRequest request) {
 
     List<String> models = request.getModels();
     if (models == null || models.isEmpty() || models.size() > 2) {
@@ -103,33 +104,41 @@ public class MessageService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
     boolean isFirstMessage = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId).isEmpty();
-    messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
+    Message messageUser =
+        messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
 
     CreateCouncilRequest councilRequest = new CreateCouncilRequest();
     councilRequest.setMessages(buildPrompt(chatId, request.getContent()));
     councilRequest.setModels(models);
     List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
+
+    // Saving judges chosen answer
+    Message judgeChoice =
+        new Message(
+            answers.get(0).getContent(), chat, MessageRole.assistant, answers.get(0).getModel());
+    judgeChoice.setJudgesChoice(true);
+    judgeChoice = messageRepository.save(judgeChoice);
+
+    List<MessageResponse> result = new ArrayList<>();
+    result.add(new MessageResponse(messageUser));
+    result.add(new MessageResponse(judgeChoice));
+
+    if (answers.size() > 1) {
+      Message judgeChoice2 =
+          new Message(
+              answers.get(1).getContent(), chat, MessageRole.assistant, answers.get(1).getModel());
+      judgeChoice2.setJudgesChoice(false); // THIS IS NOT WHAT THE JUDGE CHOSE!
+      judgeChoice2 = messageRepository.save(judgeChoice2);
+      result.add(new MessageResponse(judgeChoice2));
+    }
+
     log.info("Chat {}: council of {} models answered", chatId, answers.size());
 
     if (isFirstMessage) {
       generateTitle(chat, request.getContent(), models.get(0));
     }
 
-    return answers;
-  }
-
-  public MessageResponse chooseAnswer(Long chatId, CreateMessageRequest request) {
-    Chat chat =
-        chatRepository
-            .findById(chatId)
-            .orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found!"));
-
-    Message choice =
-        messageRepository.save(
-            new Message(request.getContent(), chat, MessageRole.assistant, request.getModel()));
-
-    return new MessageResponse(choice);
+    return result;
   }
 
   private void generateTitle(Chat chat, String question, String model) {
@@ -212,6 +221,9 @@ public class MessageService {
     // Making the proxyMessage list from the message model (message model has
     // additional variables that aren't neede
     for (Message m : history) {
+      if (Boolean.FALSE.equals(m.getJudgesChoice())) {
+        continue; // council answer that wasn't chosen isn't send to llm.
+      }
       ProxyMessage pm = new ProxyMessage();
       pm.setRole(m.getRole());
       pm.setContent(m.getContent());

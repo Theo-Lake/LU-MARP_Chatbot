@@ -1,7 +1,6 @@
 package com.example.backend.unit.controller;
 
 import static com.example.backend.unit.support.TestData.chat;
-import static com.example.backend.unit.support.TestData.llmResponse;
 import static com.example.backend.unit.support.TestData.message;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,6 +13,7 @@ import com.example.backend.controller.MessageController;
 import com.example.backend.dto.message.CreateMessageRequest;
 import com.example.backend.dto.message.MessageResponse;
 import com.example.backend.model.Chat;
+import com.example.backend.model.Message;
 import com.example.backend.model.MessageRole;
 import com.example.backend.service.MessageService;
 import java.util.List;
@@ -67,37 +67,35 @@ public class MessageControllerTest {
   }
 
   @Test
-  void askCouncil_twoModels_returns200WithBothAnswers() throws Exception {
+  void askCouncil_twoModels_returns201WithJudgesChoiceFirst() throws Exception {
+    // ARRANGE: the fake service returns the question, the judge's choice, then the other answer
+    Chat testChat = chat();
+    Message judgesChoice = message("Answer A", testChat, MessageRole.assistant);
+    judgesChoice.setJudgesChoice(true);
+    Message otherAnswer = message("Answer B", testChat, MessageRole.assistant);
+    otherAnswer.setJudgesChoice(false);
     when(messageService.askCouncil(eq(CHAT_ID), any(CreateMessageRequest.class)))
         .thenReturn(
-            List.of(llmResponse("Answer A", "model-a"), llmResponse("Answer B", "model-b")));
+            List.of(
+                new MessageResponse(message("How late can I submit?", testChat, MessageRole.user)),
+                new MessageResponse(judgesChoice),
+                new MessageResponse(otherAnswer)));
 
+    // ACT: POST /api/chats/1/messages/council with the question and the 2 models
     mockMvc
         .perform(
             post("/api/chats/{chatId}/messages/council", CHAT_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"content\": \"How late can I submit?\", \"models\": [\"model-a\", \"model-b\"]}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(2))
-        .andExpect(jsonPath("$[0].content").value("Answer A"))
-        .andExpect(jsonPath("$[0].model").value("model-a"))
-        .andExpect(jsonPath("$[1].content").value("Answer B"))
-        .andExpect(jsonPath("$[1].model").value("model-b"));
-  }
 
-  @Test
-  void chooseCouncilAnswer_validAnswer_returns201WithSavedAnswer() throws Exception {
-    when(messageService.chooseAnswer(eq(CHAT_ID), any(CreateMessageRequest.class)))
-        .thenReturn(new MessageResponse(message("Answer A", chat(), MessageRole.assistant)));
-
-    mockMvc
-        .perform(
-            post("/api/chats/{chatId}/messages/council/choose", CHAT_ID)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"content\": \"Answer A\", \"model\": \"model-a\"}"))
+        // ASSERT: 201, and judgesChoice is in the JSON so the frontend can tell the answers apart
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.content").value("Answer A"))
-        .andExpect(jsonPath("$.role").value("assistant"));
+        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$[0].role").value("user"))
+        .andExpect(jsonPath("$[1].content").value("Answer A"))
+        .andExpect(jsonPath("$[1].judgesChoice").value(true))
+        .andExpect(jsonPath("$[2].content").value("Answer B"))
+        .andExpect(jsonPath("$[2].judgesChoice").value(false));
   }
 }
