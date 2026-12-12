@@ -4,4 +4,5 @@ export interface MessageResponse {
   role: 'user' | 'assistant';
   createdAt: string;
   model: string;
+  judgesChoice: boolean | null;
 }
