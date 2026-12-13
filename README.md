@@ -119,7 +119,8 @@ flowchart LR
 | Embeddings | sentence-transformers with `all-MiniLM-L6-v2` (384 dimensions), CPU-only PyTorch | Turning chunks and questions into vectors |
 | Vector database | Qdrant (cosine similarity) | Storing chunk vectors and finding the closest ones |
 | Messaging | RabbitMQ 4, `aio-pika` | Events between the document and embedding services |
-| LLM | OpenRouter free models: `nvidia/nemotron-3.5-super-vl:free`, `google/gemma-4-31b-it:free`, `xingchen-agi/xing4.0-29b-a4b:free` | Generating the answers |
+| LLM | Small, cheap OpenRouter models (paid, not `:free`, so rarely rate-limited): `meta-llama/llama-3.1-8b-instruct`, `google/gemma-3-12b-it`, `cohere/command-r7b-12-2024` | Generating the answers. The user picks one, or two for the AI Council |
+| Council judge | OpenRouter model `mistralai/mistral-nemo`, set in `llm-proxy/app/config.py` | Picking the better of the two AI Council answers. It is not one of the answering models, so it never judges its own answer |
 | Testing | pytest, JUnit | Python service tests, backend tests |
 | Deployment | Docker, Docker Compose | Building and running all services together |
 

@@ -40,6 +40,8 @@ public class Message {
 
   private LocalDateTime createdAt;
 
+  private Boolean judgesChoice; // council: true = picked, false = other, null = not council
+
   public Long getId() {
     return id;
   }
@@ -66,6 +68,14 @@ public class Message {
 
   public void setModel(String model) {
     this.model = model;
+  }
+
+  public Boolean getJudgesChoice() {
+    return judgesChoice;
+  }
+
+  public void setJudgesChoice(Boolean judgesChoice) {
+    this.judgesChoice = judgesChoice;
   }
 
   public LocalDateTime getCreatedAt() {
