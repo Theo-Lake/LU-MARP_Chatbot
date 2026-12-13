@@ -11,6 +11,7 @@ public class MessageResponse {
     this.role = message.getRole();
     this.model = message.getModel();
     this.createdAt = message.getCreatedAt();
+    this.judgesChoice = message.getJudgesChoice();
   }
 
   private Long id;
@@ -18,6 +19,7 @@ public class MessageResponse {
   private MessageRole role;
   private String model;
   private LocalDateTime createdAt;
+  private Boolean judgesChoice;
 
   public Long getId() {
     return id;
@@ -37,5 +39,9 @@ public class MessageResponse {
 
   public LocalDateTime getCreatedAt() {
     return createdAt;
+  }
+
+  public Boolean getJudgesChoice() {
+    return judgesChoice;
   }
 }

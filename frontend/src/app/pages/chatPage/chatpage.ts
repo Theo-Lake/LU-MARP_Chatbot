@@ -38,7 +38,7 @@ export class Chatpage implements OnInit {
   loadingModels = signal<string[]>([]);
   isLoading = computed(() => this.loadingModels().length > 0);
 
-  selectedModel = signal('deepseek/deepseek-v4.1-flash-1017');
+  selectedModel = signal(MODEL_OPTIONS[0].id);
   // The two models that answer when the AI Council is selected. Defaults to the first two.
   councilModels = signal<string[]>(MODEL_OPTIONS.slice(0, COUNCIL_SIZE).map((m) => m.id));
   isCouncil = computed(() => this.selectedModel() === COUNCIL_ID);
