@@ -167,15 +167,16 @@ public class MessageService {
 
     List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
 
-    // No MARP passages found: return one hardcoded answer and do not call the LLMs.
+    // No MARP passages found: save one hardcoded answer and do not call the LLMs.
     if (proxyMessages == null) {
       if (isFirstMessage) {
         setTitle(chat, request.getContent());
       }
-      LLMproxyResponse noContext = new LLMproxyResponse();
-      noContext.setContent(NO_CONTEXT_REPLY);
-      noContext.setModel(NO_CONTEXT_MODEL);
-      return List.of(noContext);
+      Message noContext =
+          new Message(NO_CONTEXT_REPLY, chat, MessageRole.assistant, NO_CONTEXT_MODEL);
+      noContext.setJudgesChoice(true);
+      noContext = messageRepository.save(noContext);
+      return List.of(new MessageResponse(messageUser), new MessageResponse(noContext));
     }
 
     CreateCouncilRequest councilRequest = new CreateCouncilRequest();
