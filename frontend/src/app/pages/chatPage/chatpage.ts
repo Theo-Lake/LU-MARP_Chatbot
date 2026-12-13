@@ -18,6 +18,9 @@ import { MessageService } from '../../services/messageService';
 import { ChatResponse } from '../../models/chat/chatResponse';
 import { CouncilAnswer } from '../../models/message/CouncilAnswer';
 
+// Must match MessageService.NO_CONTEXT_MODEL in the backend.
+const NO_CONTEXT_MODEL = 'MARP Assistant';
+
 @Component({
   selector: 'app-chat-page',
   imports: [Button, ChatInput, FormsModule, IconButton, MessageList, ModelSelector, PastConvo],
@@ -217,6 +220,12 @@ export class Chatpage implements OnInit {
           // Show both answers side by side for the user to pick from.
           const choices = answers.slice(0, 2).map((a) => ({ text: a.content, model: a.model }));
           this.messages.update((list) => [...list, { text: '', role: 'assistant', choices }]);
+          const answer = answers[0];
+          this.saveAnswer(chatId, answer);
+          this.messages.update((list) => [
+            ...list,
+            { text: answer.content, role: 'assistant', model: answer.model },
+          ]);
         } else if (answers.length === 1) {
           // Only one model answered: nothing to pick, so save and show it as a normal answer,
           // with a note saying which model failed. The llm-proxy leaves failed models out.

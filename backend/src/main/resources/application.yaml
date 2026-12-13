@@ -15,4 +15,5 @@ spring:
 app:
   llm-proxy-url: ${LLM_PROXY_URL:http://localhost:8000}
   retrieval-url: ${RETRIEVAL_SERVICE_URL:http://localhost:8003}
+  retrieval-min-score: ${RETRIEVAL_MIN_SCORE:0.25}
   cors-allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
