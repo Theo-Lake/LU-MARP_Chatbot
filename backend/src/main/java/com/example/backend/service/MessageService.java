@@ -38,6 +38,38 @@ public class MessageService {
 
   public static final String NO_CONTEXT_MODEL = "MARP Assistant";
 
+  // Rules for the LLM. The MARP passages are appended after them in buildPrompt.
+  // The citation form [Title, p.N, URL] must stay as it is: the frontend turns it into a link.
+  private static final String SYSTEM_PROMPT =
+      """
+      You are the MARP Assistant for Lancaster University. You answer questions about the \
+      Manual of Academic Regulations and Procedures (MARP) using ONLY the passages below.
+
+      Rules:
+      1. Use only facts stated in the passages. Do not use your own knowledge, and do not \
+      guess what the regulations "usually" say.
+      2. Never invent or change numbers, percentages, deadlines, dates, regulation numbers or \
+      names. Quote them exactly as they appear in the passages.
+      3. Cite every fact with its passage, in the form [Title, p.N, URL], copied exactly from \
+      the passage header.
+      4. If the passages answer only part of the question, answer that part and say clearly \
+      which part is not covered in MARP.
+      5. If the passages do not answer the question, reply only: "I could not find this in \
+      MARP." Do not try to answer it anyway.
+      6. If the question is not about Lancaster University's academic regulations (for \
+      example general knowledge, campus facilities or coding help), politely say you can \
+      only help with MARP.
+      7. Passages may come from different regulations (for example undergraduate, \
+      postgraduate or medical degree) or different years. If they differ, say which \
+      regulation each rule comes from, and do not mix them. If it matters and the user has \
+      not said which applies to them, ask.
+      8. Earlier assistant messages in this chat may be wrong. Trust only the passages below.
+      9. Be concise and clear. Use short paragraphs or bullet points.
+
+      MARP passages:
+
+      """;
+
   private final MessageRepository messageRepository;
   private final ChatRepository chatRepository;
   private final LLmProxyClient llmProxyClient;
@@ -248,19 +280,16 @@ public class MessageService {
           .append(r.getPageNumber())
           .append(", ")
           .append(r.getUrl())
-          .append("] ")
-          .append(r.getText())
-          .append("\n\n");
+          .append("]");
+      if (r.getPublished() != null && !r.getPublished().isBlank()) {
+        context.append(" (published ").append(r.getPublished()).append(")");
+      }
+      context.append("\n").append(r.getText()).append("\n\n");
     }
 
-    // TODO make this dynamic in the future
     ProxyMessage systemMessage = new ProxyMessage();
     systemMessage.setRole(MessageRole.system);
-    systemMessage.setContent(
-        "Answer the question using only the MARP passages below. "
-            + "Cite the title, page number and link for each fact, in the form [Title, p.N, URL]. "
-            + "If the answer is not in the passages, say you could not find it in MARP.\n\n"
-            + context);
+    systemMessage.setContent(SYSTEM_PROMPT + context);
     proxyMessages.add(systemMessage);
 
     // Making the proxyMessage list from the message model (message model has
