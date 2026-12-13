@@ -70,6 +70,10 @@ public class MessageService {
 
       """;
 
+  // Questions this short ("what about postgrads?") are treated as follow-ups: the previous
+  // question is searched with them, because on their own they match the wrong MARP passages.
+  private static final int FOLLOW_UP_MAX_WORDS = 6;
+
   private final MessageRepository messageRepository;
   private final ChatRepository chatRepository;
   private final LLmProxyClient llmProxyClient;
@@ -242,9 +246,13 @@ public class MessageService {
   // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.
   private List<ProxyMessage> buildPrompt(Long chatId, String question) {
 
+    List<Message> history = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId);
+    String searchQuery = searchQuery(question, history);
+
     List<SearchResult> results;
     try {
-      SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(question, 5));
+      SearchResponse searchResponse =
+          retrievalClient.search(new CreateSearchRequest(searchQuery, 5));
       results = searchResponse.getResults();
     } catch (RestClientException e) {
       log.warn("Retrieval failed, replying without calling the LLM: {}", e.getMessage());
@@ -268,7 +276,6 @@ public class MessageService {
       return null;
     }
 
-    List<Message> history = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId);
     List<ProxyMessage> proxyMessages = new ArrayList<>();
 
     StringBuilder context = new StringBuilder();
@@ -307,5 +314,27 @@ public class MessageService {
 
     log.info("Chat {}: {} chunks retrieved", chatId, results.size());
     return proxyMessages;
+  }
+
+  private String searchQuery(String question, List<Message> history) {
+    if (question.trim().split("\\s+").length > FOLLOW_UP_MAX_WORDS) {
+      return question;
+    }
+
+    boolean skippedCurrent = false;
+    for (int i = history.size() - 1; i >= 0; i--) {
+      Message m = history.get(i);
+      if (m.getRole() != MessageRole.user) {
+        continue;
+      }
+      if (!skippedCurrent && m.getContent().equals(question)) {
+        skippedCurrent = true;
+        continue;
+      }
+      String query = m.getContent() + " " + question;
+      log.info("Follow-up question, searching for: {}", query);
+      return query;
+    }
+    return question;
   }
 }
