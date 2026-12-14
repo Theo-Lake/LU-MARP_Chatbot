@@ -214,7 +214,7 @@ export class Chatpage implements OnInit {
     return result;
   }
 
-    // AI Council: two models answer, then a judge model picks the better one. The backend saves both.
+  // AI Council: two models answer, then a judge model picks the better one. The backend saves both.
   private askCouncil(chatId: number, text: string, isFirstMessage: boolean): void {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
