@@ -14,10 +14,9 @@ export const MODEL_OPTIONS: ModelOption[] = [
   { label: 'Command R7B', id: 'cohere/command-r7b-12-2024' },
 ];
 
-// Selecting this asks two models the same question. Both answers are shown side by side and the user
-// picks the better one. See docs/features/multi-model-council.md.
 export const COUNCIL_ID = 'council';
 export const COUNCIL_SIZE = 2;
+export const JUDGE_LABEL = 'Mistral Nemo';
 
 // The name shown for a model ID, e.g. above each answer in a comparison.
 export function modelLabel(id: string): string {
