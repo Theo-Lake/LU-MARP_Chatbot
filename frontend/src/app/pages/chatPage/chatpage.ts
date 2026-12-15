@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Button } from '../../components/button/button';
 import { ChatInput } from '../../components/chatInput/chatInput';
 import { IconButton } from '../../components/iconButton/iconButton';
-import { AnswerPick, MessageList } from '../../components/messageList/messageList';
+import { MessageList } from '../../components/messageList/messageList';
 import {
   COUNCIL_ID,
   COUNCIL_SIZE,
@@ -16,7 +16,9 @@ import { ChatMessage } from '../../types/chatMessages';
 import { ChatService } from '../../services/chatService';
 import { MessageService } from '../../services/messageService';
 import { ChatResponse } from '../../models/chat/chatResponse';
-import { CouncilAnswer } from '../../models/message/CouncilAnswer';
+import { MessageResponse } from '../../models/message/messageResponse';
+
+const JUDGING_MESSAGE_MS = 2000;
 
 // Must match MessageService.NO_CONTEXT_MODEL in the backend.
 const NO_CONTEXT_MODEL = 'MARP Assistant';
@@ -43,16 +45,13 @@ export class Chatpage implements OnInit {
   councilModels = signal<string[]>(MODEL_OPTIONS.slice(0, COUNCIL_SIZE).map((m) => m.id));
   isCouncil = computed(() => this.selectedModel() === COUNCIL_ID);
 
-  // True while two AI Council answers are waiting for the user to pick one.
-  awaitingPick = computed(() => this.messages().some((m) => m.choices));
+  // True while the AI Council's judge is (probably) choosing between the two answers.
+  judging = signal(false);
 
-  // New questions wait until the reply has arrived, the user has picked a council answer, and
-  // (with the council) two models are ticked. The text box keeps what was typed meanwhile.
+  // New questions wait until the reply has arrived and (with the council) two models are ticked.
+  // The text box keeps what was typed meanwhile.
   canSend = computed(
-    () =>
-      !this.isLoading() &&
-      !this.awaitingPick() &&
-      (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
+    () => !this.isLoading() && (!this.isCouncil() || this.councilModels().length === COUNCIL_SIZE),
   );
 
   selectedModelLabel = computed(() => {
@@ -98,13 +97,7 @@ export class Chatpage implements OnInit {
     this.isCreatingConversation = false;
 
     this.messageService.getAllMessages(id).subscribe((list) => {
-      this.messages.set(
-        list.map((m) => ({
-          text: m.content,
-          role: m.role,
-          model: m.role === 'assistant' ? m.model : undefined,
-        })),
-      );
+      this.messages.set(this.toChatMessages(list));
     });
   }
 
@@ -201,94 +194,75 @@ export class Chatpage implements OnInit {
         this.conversations.update((list) => list.map((c) => (c.id === chatId ? chat : c))),
       );
   }
-  // AI Council: both models answer. The backend saves the question but not the answers:
-  // an answer is only saved once the user picks it (see pickAnswer).
+
+  // Turns backend messages into chat bubbles. A council answer the judge did not pick gets no
+  // bubble of its own: it is attached to the judge's choice, which always comes just before it.
+  private toChatMessages(list: MessageResponse[]): ChatMessage[] {
+    const result: ChatMessage[] = [];
+
+    for (const m of list) {
+      const previous = result[result.length - 1];
+
+      if (m.judgesChoice === false && previous) {
+        previous.otherAnswer = { text: m.content, model: m.model };
+      } else {
+        result.push({
+          text: m.content,
+          role: m.role,
+          model: m.role === 'assistant' ? m.model : undefined,
+        });
+      }
+    }
+
+    return result;
+  }
+
+  // AI Council: two models answer, then a judge model picks the better one. The backend saves both.
   private askCouncil(chatId: number, text: string, isFirstMessage: boolean): void {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
 
     this.messageService.askCouncil({ content: text, models: asked }, chatId).subscribe({
-      next: (answers) => {
-        this.loadingModels.set([]);
+      next: (replies) => {
         if (isFirstMessage) {
           this.updateChatTitle(chatId);
         }
-        if (this.selectedConversation() !== chatId) {
+
+        // The question is already on screen, so only the answers are added.
+        const [answer] = this.toChatMessages(replies.filter((m) => m.role === 'assistant'));
+        const shown = this.messages();
+
+        const showAnswer = () => {
+          this.judging.set(false);
+          this.loadingModels.set([]);
+          // Skip it if another chat was opened, or this one was reloaded with the answer in it.
+          if (answer && this.selectedConversation() === chatId && this.messages() === shown) {
+            this.messages.update((list) => [...list, answer]);
+          }
+        };
+
+        if (answer?.otherAnswer) {
+          // Both models are done: show the judge for a moment, then its choice.
+          this.judging.set(true);
+          setTimeout(showAnswer, JUDGING_MESSAGE_MS);
           return;
         }
-        if (answers.length >= 2) {
-          // Show both answers side by side for the user to pick from.
-          const choices = answers.slice(0, 2).map((a) => ({ text: a.content, model: a.model }));
-          this.messages.update((list) => [...list, { text: '', role: 'assistant', choices }]);
-          const answer = answers[0];
-          this.saveAnswer(chatId, answer);
-          this.messages.update((list) => [
-            ...list,
-            { text: answer.content, role: 'assistant', model: answer.model },
-          ]);
-        } else if (answers.length === 1) {
-          // Only one model answered: nothing to pick, so save and show it as a normal answer,
-          // with a note saying which model failed. The llm-proxy leaves failed models out.
-          const answer = answers[0];
+
+        // Only one model answered, so there was nothing to judge: say which one failed.
+        if (answer && answer.model !== NO_CONTEXT_MODEL) {
           const failed = asked
             .filter((m) => m !== answer.model)
             .map(modelLabel)
             .join(' and ');
-          this.saveAnswer(chatId, answer);
-          this.messages.update((list) => [
-            ...list,
-            {
-              text: answer.content,
-              role: 'assistant',
-              model: answer.model,
-              notice: `${failed} could not answer, so only ${modelLabel(answer.model)}'s answer is shown.`,
-            },
-          ]);
+          answer.notice = `${failed} could not answer, so only one answer is shown.`;
         }
+        showAnswer();
       },
       error: () =>
         this.showAssistantError(
           `Sorry, neither ${asked.map(modelLabel).join(' nor ')} could answer. Try again in a moment, or pick a single model.`,
         ),
     });
-  }
-
-  // The user picked one of two AI Council answers. Keep it as a normal answer, drop the other,
-  // and save the picked one so it is still there after a reload.
-  pickAnswer({ messageIndex, choiceIndex }: AnswerPick): void {
-    const chatId = this.selectedConversation();
-    const choices = this.messages()[messageIndex]?.choices;
-    if (chatId === null || !choices) {
-      return;
-    }
-
-    const kept = choices[choiceIndex];
-    const before = this.messages();
-
-    // Update the chat straight away, and undo it if the backend says no.
-    this.messages.update((list) =>
-      list.map((m, i) =>
-        i === messageIndex ? { text: kept.text, role: 'assistant', model: kept.model } : m,
-      ),
-    );
-
-    this.saveAnswer(chatId, { content: kept.text, model: kept.model }, () => {
-      if (this.selectedConversation() === chatId) {
-        this.messages.set(before);
-      }
-      alert('Could not save your choice. Please try again.');
-    });
-  }
-
-  private saveAnswer(chatId: number, answer: CouncilAnswer, onError = () => {}): void {
-    this.messageService
-      .chooseCouncilAnswer({ content: answer.content, model: answer.model }, chatId)
-      .subscribe({
-        error: (err) => {
-          console.error('Failed to save the council answer', err);
-          onError();
-        },
-      });
   }
 
   private showAssistantError(text: string): void {
