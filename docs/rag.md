@@ -12,10 +12,10 @@ flowchart TD
     M --> A{Any left?}
     A -- no --> N[Fixed answer, no AI call]
     A -- yes --> L[AI answers with the 9 rules and the numbered passages]
-    L --> C[Backend turns passage numbers into citations]
+    L --> C[Orchestrator turns passage numbers into citations]
 ```
 
-The steps are in [MessageService.java](../backend/src/main/java/com/example/backend/service/MessageService.java). Normal questions and the AI Council both use them. The four changes below were added in PR #97.
+The steps are in [MessageService.java](../orchestrator/src/main/java/com/example/orchestrator/service/MessageService.java). Normal questions and the AI Council both use them. The four changes below were added in PR #97.
 
 ## 1. System prompt
 
@@ -25,7 +25,7 @@ The model gets 9 rules:
 |---|---|---|
 | 1 | Use only facts from the passages | The model shouldn't guess what universities "usually" do |
 | 2 | Never change numbers, dates or names | A wrong deadline can harm a student |
-| 3 | Cite every fact with the number of its passage, such as `[2]` | Students can check the source. The backend replaces the number with the title, page and link |
+| 3 | Cite every fact with the number of its passage, such as `[2]`, and cite at least two different passages if two support the answer | Students can check the source in more than one place. The orchestrator replaces the number with the title, page and link |
 | 4 | If only part of the question is covered, say which part isn't | A half answer shouldn't look complete |
 | 5 | If the passages don't answer it, say "I could not find this in MARP." | Better no answer than a made-up one |
 | 6 | Politely refuse questions that aren't about the regulations | The chatbot is only for MARP |

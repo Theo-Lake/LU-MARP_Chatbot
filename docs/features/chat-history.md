@@ -34,7 +34,7 @@ Sprint 2 finishes the missing parts and fixes the bugs listed under [Plan](#plan
 ```mermaid
 flowchart LR
     FE[frontend<br/>sidebar, chat page]:::changed
-    BE[backend<br/>ChatController, MessageController]:::changed
+    BE[orchestrator<br/>ChatController, MessageController]:::changed
     DB[(PostgreSQL<br/>chats, messages)]:::changed
     RS[retrieval-service]
     LP[llm-proxy]
@@ -49,14 +49,14 @@ flowchart LR
 
 The highlighted parts are the ones this feature touches.
 - **frontend:** the sidebar (`pastConvo`) and the chat page.
-- **backend:** the chat and message endpoints and the `Chat` and `Message` JPA entities.
+- **orchestrator:** the chat and message endpoints and the `Chat` and `Message` JPA entities.
 - **database:** a PostgreSQL 17 container with a Docker volume (`postgres-data`), so the data survives restarts.
 
 No other service changes.
 
 ## Interfaces
 
-### REST endpoints (backend)
+### REST endpoints (orchestrator)
 
 | Endpoint | Purpose |
 |---|---|
@@ -73,7 +73,7 @@ Request and response examples are in [api.md](../api.md).
 
 ### Events
 
-None. Chat history only uses synchronous HTTP between the frontend, the backend and the database.
+None. Chat history only uses synchronous HTTP between the frontend, the orchestrator and the database.
 
 ### Data model
 
@@ -103,7 +103,7 @@ The tables are created by Hibernate from the JPA entities (`ddl-auto: update`).
 
 - Spring Data JPA repositories (`ChatRepository`, `MessageRepository`) handle all database access.
 - Messages are loaded with `findByChatIdOrderByCreatedAtAsc`, so a chat is always shown in the order it was written.
-- When a question is asked, the backend loads the chat's previous messages and sends them to the LLM together with the MARP passages.
+- When a question is asked, the orchestrator loads the chat's previous messages and sends them to the LLM together with the MARP passages.
   - This lets follow-up questions like "What about bachelors?" work.
   - Only the latest 10 messages are sent, so a long chat doesn't make the prompt too long. This is set with `app.max-history-messages` (env `MAX_HISTORY_MESSAGES`, `0` = no limit).
 - If the LLM call fails, the question that was just saved is deleted again, so the chat never keeps a question without an answer.
@@ -112,7 +112,7 @@ The tables are created by Hibernate from the JPA entities (`ddl-auto: update`).
 - Deleting a chat deletes its messages first, then the chat.
 
 **Alternative considered:** We considered saving chats in the browser's localStorage.
-We chose PostgreSQL so chats survive a browser reset, and so the backend can send earlier messages to the LLM as context.
+We chose PostgreSQL so chats survive a browser reset, and so the orchestrator can send earlier messages to the LLM as context.
 
 ## Plan and status
 
@@ -126,10 +126,10 @@ Each item also has a co-owner, so the work and the knowledge are shared across t
 |---|---|---|---|---|---|
 | Rename a chat from the sidebar (the endpoint already exists) | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago | ✅ Done, PR #78 (08.12) and PR #83 (09.12) |
 | Sending a message without a chat creates a new chat automatically | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago | ✅ Done, PR #83 (09.12) |
-| Return `404` instead of `500` for a missing chat in `ChatService` | _new_ | S | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done, branch `fix/further-needed-fixes` (15.12). `GET`, `PUT` and `DELETE /api/chats/{id}` return `404` |
-| Don't keep a question without an answer when the LLM call fails | _new_ | S | Theo Scarton Lago | Velislav Karabelyov | ✅ Done, branch `fix/further-needed-fixes` (15.12). If the LLM fails, the question is deleted again and the request fails with `502` |
-| Limit how many earlier messages are sent to the LLM (TODO in `MessageService`) | _new_ | M | Theo Scarton Lago | Abdel Rahman Moustafa | ✅ Done, branch `fix/further-needed-fixes` (15.12). Only the latest 10 messages are sent (`MAX_HISTORY_MESSAGES`) |
-| Backend tests for the chat and message endpoints | _new_ | M | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done by Theo Scarton Lago, PR #60 (09.12) |
+| Return `404` instead of `500` for a missing chat in `ChatService` | _new_ | S | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done, PR #100 (15.12). `GET`, `PUT` and `DELETE /api/chats/{id}` return `404` |
+| Don't keep a question without an answer when the LLM call fails | _new_ | S | Theo Scarton Lago | Velislav Karabelyov | ✅ Done, PR #100 (15.12). If the LLM fails, the question is deleted again and the request fails with `502` |
+| Limit how many earlier messages are sent to the LLM (TODO in `MessageService`) | _new_ | M | Theo Scarton Lago | Abdel Rahman Moustafa | ✅ Done, PR #100 (15.12). Only the latest 10 messages are sent (`MAX_HISTORY_MESSAGES`) |
+| Orchestrator tests for the chat and message endpoints | _new_ | M | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done by Theo Scarton Lago, PR #60 (09.12) |
 
 **Not in the plan, but done in Sprint 2:**
 
@@ -144,7 +144,7 @@ Each item also has a co-owner, so the work and the knowledge are shared across t
 
 ## Verification
 
-**Automated (backend, run in the `backend-tests` container and in CI):**
+**Automated (orchestrator, run in the `orchestrator-tests` container and in CI):**
 - Create, list, get, rename and delete chats through the controller (`ChatControllerTest`).
 - Messages of a missing chat return `404` (`MessageControllerTest`).
 - Messages are returned oldest first, and only the chat's own messages (`MessageRepositoryTest`).

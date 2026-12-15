@@ -25,18 +25,18 @@
 | What | Who | Issue / PR |
 |---|---|---|
 | Repository, Spring Boot and Angular projects | Theo | – |
-| Dockerfiles for backend and frontend, frontend switched from SSR to SPA | Velislav | #2, PR #1 |
+| Dockerfiles for orchestrator and frontend, frontend switched from SSR to SPA | Velislav | #2, PR #1 |
 | Docker Compose setup | Velislav | #2, PR #1 |
-| Backend folder structure and README | Velislav | PR #3 |
+| Orchestrator folder structure and README | Velislav | PR #3 |
 | Chat and Message JPA models, temporary H2 database, first endpoint | Velislav | #7, #8, PR #6 |
 
-### Week 2 (22.10 – 28.10): backend, LLM proxy, database
+### Week 2 (22.10 – 28.10): orchestrator, LLM proxy, database
 
 | What | Who | Issue / PR |
 |---|---|---|
 | LLM proxy (FastAPI → OpenRouter), running in Docker | Theo | #14, PR #11 |
 | Message API endpoints | Velislav | #9, PR #16 |
-| PostgreSQL in Docker Compose, health checks, backend-tests container | Velislav | #12, PR #13 |
+| PostgreSQL in Docker Compose, health checks, orchestrator-tests container | Velislav | #12, PR #13 |
 | First chat page files and fullscreen chat interface | AbdelRahman | #10 |
 | Message request and response DTOs, LLM proxy DTOs | Theo | #15 |
 
@@ -44,7 +44,7 @@
 
 | What | Who | Issue / PR |
 |---|---|---|
-| LLM proxy client in the backend, LLM proxy Docker image | Theo | #17 |
+| LLM proxy client in the orchestrator, LLM proxy Docker image | Theo | #17 |
 | Message and chat logic moved from controllers into services | Theo | #18 |
 
 ### Week 4 (05.11 – 11.11): RAG pipeline and integration
@@ -54,7 +54,7 @@
 | Basic chat interface, frontend URLs and endpoints | AbdelRahman | #10, PR #23 |
 | Chat controller endpoints finished | Theo | #19, PR #21, PR #22 |
 | Document service (discovery, download, extraction, events) and embedding service | Velislav | PR #27 |
-| Retrieval service and retrieval client in the backend | Theo | #25 |
+| Retrieval service and retrieval client in the orchestrator | Theo | #25 |
 | Frontend models and logic | Theo | #24, PR #30 |
 | Chunk vectors stored in Qdrant | Velislav | PR #29 |
 | Citations with URL in the prompt, ingestion fix | Theo | PR #32 |
@@ -109,9 +109,9 @@ No commits, issues or pull requests.
 | Chunking, embedding and indexing service tests | Velislav | #48, #69, #70, PR #64, PR #71, PR #85 |
 | Retrieval service tests | Velislav | #47, PR #80 |
 | LLM proxy tests | Theo | #45, PR #66 |
-| Backend tests | Theo | #50, PR #60 |
+| Orchestrator tests | Theo | #50, PR #60 |
 | End-to-end tests with Playwright | Theo | #44, #79, PR #81 |
-| CI pipeline, backend health check, `.env` from a GitHub secret | Theo | #42, PR #76, PR #82 |
+| CI pipeline, orchestrator health check, `.env` from a GitHub secret | Theo | #42, PR #76, PR #82 |
 | AI Council, first version: the user picks the better answer | Theo | #40, #74, PR #75, PR #78 |
 | Delete chat button fixed | Theo | PR #77 |
 | Renaming chats, Markdown, clickable citations, automatic new chat | AbdelRahman | PR #83 |
@@ -123,7 +123,7 @@ No commits, issues or pull requests.
 | What | Who | Issue / PR |
 |---|---|---|
 | `dev` merged into `main` | Theo | PR #88 |
-| AI Council: a judge model now picks the better answer (backend, LLM proxy) | Theo | #90, PR #94 |
+| AI Council: a judge model now picks the better answer (orchestrator, LLM proxy) | Theo | #90, PR #94 |
 | AI Council: judge's choice and "Show second response" in the frontend | AbdelRahman | #90, PR #95 |
 | Stricter prompt, minimum score, "nothing found" answer, follow-up questions | Velislav | #92, PR #97 |
 | Documentation updated for the new services and events | Velislav | #93, PR #96 |
@@ -137,7 +137,7 @@ No commits, issues or pull requests.
 
 All parts of the sprint goal are done:
 - There are 5 events, and each step of loading the documents has its own service.
-- There are 63 tests. CI runs 62 of them on every pull request (see [testing.md](../testing.md)).
+- There are 65 tests. CI runs 64 of them on every pull request (see [testing.md](../testing.md)).
 - The test catalogue checks the citations of 15 questions.
 - If nothing is found in MARP, the chatbot says so and doesn't call the AI (see [rag.md](../rag.md)).
 - The AI Council works: two models answer and a judge picks the better answer.

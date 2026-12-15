@@ -1,6 +1,6 @@
 # Tier 2 feature: AI Council (two models and a judge)
 
-> Status: implemented (backend, llm-proxy and frontend).
+> Status: implemented (orchestrator, llm-proxy and frontend).
 > This replaces the earlier design, where the user picked the better answer. Now a **judge model** picks it.
 
 ## What
@@ -33,7 +33,7 @@ The chat shows the judge's choice. The other answer is kept in a **"Show second 
 ```mermaid
 flowchart LR
     FE[frontend]:::changed
-    BE[backend<br/>MessageService]:::changed
+    BE[orchestrator<br/>MessageService]:::changed
     RS[retrieval-service]
     LP[llm-proxy<br/>/llm/council]:::changed
     OR[(OpenRouter)]
@@ -48,7 +48,7 @@ flowchart LR
 ```
 
 - **frontend:** the model menu has "AI Council" with **exactly 2** models ticked. It shows the judge's choice, with the other answer in a dropdown.
-- **backend:** `/council` builds the prompt as for a normal question, asks the llm-proxy for the answers, and saves both.
+- **orchestrator:** `/council` builds the prompt as for a normal question, asks the llm-proxy for the answers, and saves both.
 - **llm-proxy:** `/llm/council` calls the two models at the same time (`asyncio.gather`), then asks the judge for the better answer and puts it first. A model that fails is skipped.
 - **retrieval, embedding, document services:** no change.
 
@@ -82,7 +82,7 @@ Saves the question and the answers, and returns them with `201`: first the quest
 
 - If only one model answered, there is no third message.
 - `400` if `models` is empty or has more than 2 models. `404` if the chat doesn't exist.
-- If both models fail, the llm-proxy returns `502`. The backend deletes the question again and returns `502` too, so the chat doesn't keep a question without an answer.
+- If both models fail, the llm-proxy returns `502`. The orchestrator deletes the question again and returns `502` too, so the chat doesn't keep a question without an answer.
 
 ### Loading a chat: `GET /api/chats/{chatId}/messages`
 
@@ -100,22 +100,22 @@ Returns both council answers as separate messages. The frontend uses `judgesChoi
 
 ### Known limits
 
-- **The "is deciding..." message is an estimate.** The backend sends one reply when everything is done, so the frontend can't see when the judge starts. It switches after 6 seconds (`JUDGING_DELAY_MS` in `chatpage.ts`). A faster reply skips the message.
-- **The judge's name is written in two places.** The backend doesn't send it, so `JUDGE_LABEL` in `modelSelector.ts` must be updated when `JUDGE_MODEL` changes.
+- **The "is deciding..." message is an estimate.** The orchestrator sends one reply when everything is done, so the frontend can't see when the judge starts. It shows the message for 2 seconds after the reply has arrived (`JUDGING_MESSAGE_MS` in `chatpage.ts`).
+- **The judge's name is written in two places.** The orchestrator doesn't send it, so `JUDGE_LABEL` in `modelSelector.ts` must be updated when `JUDGE_MODEL` changes.
 
 ## Plan
 
 | Item | Owner |
 |---|---|
 | llm-proxy: `POST /llm/council` and the judge | Theo Scarton Lago |
-| Backend: `/council`, saving both answers with `judgesChoice` | Theo Scarton Lago |
+| Orchestrator: `/council`, saving both answers with `judgesChoice` | Theo Scarton Lago |
 | Frontend: pick 2 models, thinking and judging messages, second response dropdown | Abdel Rahman Moustafa |
 
 ## Verification
 
 **Automated:** `MessageControllerTest` checks that `/council` returns `201` with the judge's choice before the other answer.
 
-**Manual (browser, real backend):**
+**Manual (browser, real orchestrator):**
 - Select AI Council: two models are ticked by default, and a third can't be ticked until one is unticked.
 - Ask a question: both models show "is thinking...", then the judge "is deciding...". A new question can't be sent yet.
 - One answer appears with its model name. "Show second response" opens the other one.

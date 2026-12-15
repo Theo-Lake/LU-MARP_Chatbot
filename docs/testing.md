@@ -1,16 +1,16 @@
 # Testing
 
-We have 63 tests. They check each service on its own, the backend with a database, the whole app in a browser, and how often the chatbot cites the right source.
+We have 65 tests. They check each service on its own, the orchestrator with a database, the whole app in a browser, and how often the chatbot cites the right source.
 
 | Part | Tests | Tool | Runs in CI |
 |---|---|---|---|
-| Backend | 25 | JUnit, Mockito | ✅ |
+| Orchestrator | 27 | JUnit, Mockito | ✅ |
 | Python services | 17 | pytest | ✅ |
 | Frontend, unit | 17 | Vitest | ✅ |
 | End-to-end | 3 | Playwright | ✅ |
 | Test catalogue | 1 (15 questions) | Playwright | ❌ run by hand |
 
-## Backend (25)
+## Orchestrator (27)
 
 The tests use an in-memory H2 database. The LLM proxy and the retrieval service are always replaced by fakes.
 
@@ -19,7 +19,7 @@ The tests use an in-memory H2 database. The LLM proxy and the retrieval service 
 | `ChatControllerTest` (5) | Listing, opening, creating, renaming and deleting a chat |
 | `MessageControllerTest` (3) | Asking a question returns `201`, a missing chat returns `404`, and the AI Council returns the judge's choice first |
 | `ChatServiceTest` (2) | Saving and deleting a chat |
-| `MessageServiceTest` (7) | A missing chat gives `404`, the MARP passages are sent to the LLM, and passage numbers in an answer become full citations |
+| `MessageServiceTest` (9) | A missing chat gives `404`, the MARP passages are sent to the LLM, and passage numbers in an answer become full citations |
 | `ChatRepositoryTest` (1) | Deleting a chat also deletes its messages |
 | `MessageRepositoryTest` (1) | A chat only returns its own messages, oldest first |
 | `LLmProxyClientTest`, `RetrievalClientTest` (2) | Replies from the other two services are read correctly |
@@ -65,7 +65,7 @@ It doesn't run in CI, because it makes paid AI calls and needs all PDFs to be in
 
 | What | Command | Needs |
 |---|---|---|
-| Backend | `cd backend && ./mvnw test` | Java 21 |
+| Orchestrator | `cd orchestrator && ./mvnw test` | Java 21 |
 | A Python service | `cd <service> && pip install -r requirements.txt pytest && python -m pytest` | Python |
 | Frontend, unit | `cd frontend && npm ci && npm test` | Node 22 |
 | End-to-end | `cd frontend && npx playwright test chat.spec` | The whole app running, and an OpenRouter key with credit |
@@ -73,18 +73,17 @@ It doesn't run in CI, because it makes paid AI calls and needs all PDFs to be in
 
 The first time, install the browser for the end-to-end tests with `npx playwright install chromium`.
 
-`docker compose up` also runs the backend tests. The backend only starts if they pass.
+`docker compose up` also runs the orchestrator tests. The orchestrator only starts if they pass.
 
 ## CI
 
-[CI.yml](../.github/workflows/CI.yml) runs on every pull request, and on every push to `dev` and `main`. It has 6 jobs:
+[CI.yml](../.github/workflows/CI.yml) runs on every pull request, and on every push to `dev` and `main`. It has 5 jobs:
 
 | Job | What it does |
 |---|---|
 | `lint` | Checks the Python code with ruff |
-| `backend` | Checks the Java formatting and runs the backend tests |
+| `orchestrator` | Checks the Java formatting and runs the orchestrator tests |
 | `python-services` | Runs the tests of the six Python services, each on its own |
-| `coverage-badges` | Turns the test coverage of the backend and the Python services into two badges |
 | `frontend` | Checks the formatting, runs the unit tests and builds the app |
 | `docker-build` | Starts the whole app with Docker Compose and runs the end-to-end tests |
 

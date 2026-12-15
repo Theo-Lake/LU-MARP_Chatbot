@@ -7,7 +7,7 @@ A chatbot that answers questions about Lancaster University's
 
 We download the MARP PDFs, split them into small chunks, and store them in a vector database.
 When you ask a question, the most relevant chunks are found and passed to an LLM through OpenRouter.
-The LLM is told to answer only from those chunks and to cite each one as `[Title, p.N, URL]`.
+The LLM is told to answer only from those chunks and to cite them. The orchestrator adds the title, page and link to each citation.
 
 The project is split into several small services that talk to each other over HTTP and RabbitMQ.
 
@@ -54,7 +54,7 @@ docker compose down -v    # also deletes the database and Qdrant volumes
 | What | Where |
 |---|---|
 | Chat UI | http://localhost:4200 |
-| Backend API | http://localhost:8080 |
+| Orchestrator API | http://localhost:8080 |
 | LLM proxy | http://localhost:8000 |
 | Document service | http://localhost:8001 |
 | Embedding service | http://localhost:8002 |
@@ -72,7 +72,7 @@ Each Python service has a `GET /health` endpoint and an interactive API page at 
 flowchart LR
     user([User])
     FE[Frontend<br/>Angular]
-    BE[Backend<br/>Spring Boot]
+    BE[Orchestrator<br/>Spring Boot]
     DB[(PostgreSQL)]
     RS[Retrieval service]
     DS[Document service]
@@ -107,7 +107,7 @@ flowchart LR
 | Service | What it does |
 |---|---|
 | frontend | Chat UI, list of past chats, model picker, AI Council |
-| backend | The API the frontend uses. Stores chats, gets matching chunks, builds the prompt, calls the LLM proxy |
+| orchestrator | The API the frontend uses. Stores chats, gets matching chunks, builds the prompt, calls the LLM proxy |
 | document-service | Finds and downloads the MARP PDFs, extracts the text page by page |
 | chunking-service | Splits the extracted text into overlapping chunks |
 | embedding-service | Turns chunks and questions into vectors |
@@ -123,17 +123,17 @@ so each one can be changed, tested and restarted on its own. See [architecture.m
 | Part | Technology | Used for |
 |---|---|---|
 | Frontend | Angular 21, TypeScript, Nginx | The chat UI. Nginx serves the built app inside the container. |
-| Backend | Java 21, Spring Boot 4, Spring Data JPA, Maven | The main REST API, saving chats, building the RAG prompt |
+| Orchestrator | Java 21, Spring Boot 4, Spring Data JPA, Maven | The main REST API, saving chats, building the RAG prompt |
 | Database | PostgreSQL 17 | Storing chats and messages |
 | Python services | Python (3.13 for document, chunking, embedding and indexing, 3.11 for retrieval and LLM proxy), FastAPI, Uvicorn | The six Python services |
 | HTTP clients | httpx (Python), Spring `RestClient` (Java) | Calls between services and to the MARP site and OpenRouter |
 | PDF processing | BeautifulSoup4, pypdf | Finding the PDF links on the MARP page, extracting text page by page |
-| Embeddings | sentence-transformers with `all-MiniLM-L6-v2` (384 dimensions), CPU-only PyTorch | Turning chunks and questions into vectors |
+| Embeddings | sentence-transformers with `bge-small-en-v1.5` (384 dimensions), CPU-only PyTorch | Turning chunks and questions into vectors |
 | Vector database | Qdrant (cosine similarity) | Storing chunk vectors and finding the closest ones |
 | Messaging | RabbitMQ 4, `aio-pika` | Events between the document, chunking, embedding and indexing services |
 | LLM | Small, cheap OpenRouter models (paid, not `:free`, so rarely rate-limited): `meta-llama/llama-3.1-8b-instruct`, `google/gemma-3-12b-it`, `cohere/command-r7b-12-2024` | Generating the answers. The user picks one, or two for the AI Council |
 | Council judge | OpenRouter model `mistralai/mistral-nemo`, set in `llm-proxy/app/config.py` | Picking the better of the two AI Council answers. It is not one of the answering models, so it never judges its own answer |
-| Testing | pytest, JUnit 5 with Mockito and H2, Playwright | Python service tests, backend unit and integration tests, end-to-end tests in the browser |
+| Testing | pytest, JUnit 5 with Mockito and H2, Playwright | Python service tests, orchestrator unit and integration tests, end-to-end tests in the browser |
 | Code style | ruff (Python), Spotless with google-java-format (Java), Prettier (frontend) | Linting and formatting, checked in CI |
 | CI | GitHub Actions | Lint, tests, build and end-to-end tests on every pull request and push to `main` and `dev` |
 | Deployment | Docker, Docker Compose | Building and running all services together |
@@ -149,11 +149,11 @@ so each one can be changed, tested and restarted on its own. See [architecture.m
 
 ## Tests
 
-The backend tests run automatically in the `backend-tests` container on `docker compose up`.
-The backend only starts if they pass. To run them yourself:
+The orchestrator tests run automatically in the `orchestrator-tests` container on `docker compose up`.
+The orchestrator only starts if they pass. To run them yourself:
 
 ```bash
-cd backend && ./mvnw test
+cd orchestrator && ./mvnw test
 ```
 
 Each Python service has its own tests in its `tests/` folder. Run them from the service's folder, the same way CI does:
@@ -180,7 +180,7 @@ GitHub Actions ([CI.yml](.github/workflows/CI.yml)) runs all of these on every p
 
 ```text
 frontend/            Angular chat UI (Playwright tests in frontend/e2e/)
-backend/             Spring Boot API
+orchestrator/        Spring Boot API
 document-service/    finds, downloads and extracts the MARP PDFs
 chunking-service/    splits the text into chunks
 embedding-service/   turns chunks and questions into vectors

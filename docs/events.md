@@ -34,8 +34,8 @@ sequenceDiagram
 ```
 
 1. **Document service** finds the PDF links on the MARP page, downloads the PDFs and extracts the text of each page. It does this on start-up, or when you call `POST /documents/ingest`.
-2. **Chunking service** splits each page into chunks of 150 words, with a 30-word overlap. A chunk never crosses a page, so we always know which page to cite.
-3. **Embedding service** adds a vector to each chunk.
+2. **Chunking service** splits each page into chunks of 100 words, with a 25-word overlap. A chunk never crosses a page, so we always know which page to cite.
+3. **Embedding service** adds a vector to each chunk, made from the document title and the chunk text.
 4. **Indexing service** saves the chunks in the `marp_chunks` collection in Qdrant.
 
 Running it again doesn't create duplicates, because a chunk always gets the same ID in Qdrant and is overwritten.
@@ -109,14 +109,14 @@ The same chunks, each with its vector (`embedding`), plus the model that made th
 ```json
 {
   "document": { "title": "Collaborative Teaching Partnerships", "url": ".../marp/CTP.pdf" },
-  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "model": "BAAI/bge-small-en-v1.5",
   "dimension": 384,
   "chunks": [
     {
       "id": "CTP-p1-c0",
       "text": "Academic Quality, Standards and Conduct Student and Education Services ...",
       "metadata": { "page_number": 1, "...": "..." },
-      "embedding": [-0.0206, -0.0406, -0.0183, "..."]
+      "embedding": [-0.0572, -0.0099, 0.046, "..."]
     }
   ]
 }
@@ -127,7 +127,7 @@ The same chunks, each with its vector (`embedding`), plus the model that made th
 One per PDF, sent once all its chunks are in Qdrant.
 
 ```json
-{ "title": "Collaborative Teaching Partnerships", "url": ".../marp/CTP.pdf", "chunk_count": 116, "collection": "marp_chunks" }
+{ "title": "Collaborative Teaching Partnerships", "url": ".../marp/CTP.pdf", "chunk_count": 178, "collection": "marp_chunks" }
 ```
 
 ## Seeing the events
