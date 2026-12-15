@@ -72,9 +72,9 @@ Ordered by priority. The first group is required for Assessment 2.
 |---|---|---|
 | #26 | Rename a chat from the sidebar | ✅ PR #78 (08.12) and PR #83 (09.12) |
 | #26 | Sending a message without a chat creates a new chat automatically | ✅ PR #83 (09.12) |
-| _new_ | Return `404` instead of `500` for a missing chat | ❌ |
-| _new_ | Don't keep a question without an answer when the LLM call fails | ❌ |
-| _new_ | Limit how many earlier messages are sent to the LLM | ❌ |
+| _new_ | Return `404` instead of `500` for a missing chat | ✅ branch `fix/further-needed-fixes` (15.12) |
+| _new_ | Don't keep a question without an answer when the LLM call fails | ✅ branch `fix/further-needed-fixes` (15.12) |
+| _new_ | Limit how many earlier messages are sent to the LLM | ✅ The latest 10 messages, branch `fix/further-needed-fixes` (15.12) |
 | _new_ | Backend tests for the chat and message endpoints | ✅ PR #60 (09.12) |
 
 ### Other ideas (lower priority)

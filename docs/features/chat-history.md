@@ -1,6 +1,6 @@
 # Tier 1 feature: Chat History Persistence
 
-> Status at the end of Sprint 2: implemented. 3 of the 6 planned Sprint 2 items are done, and 6 more improvements were added.
+> Status at the end of Sprint 2: implemented. All 6 planned Sprint 2 items are done, and 6 more improvements were added.
 > See [Plan and status](#plan-and-status).
 
 ## What
@@ -105,6 +105,8 @@ The tables are created by Hibernate from the JPA entities (`ddl-auto: update`).
 - Messages are loaded with `findByChatIdOrderByCreatedAtAsc`, so a chat is always shown in the order it was written.
 - When a question is asked, the backend loads the chat's previous messages and sends them to the LLM together with the MARP passages.
   - This lets follow-up questions like "What about bachelors?" work.
+  - Only the latest 10 messages are sent, so a long chat doesn't make the prompt too long. This is set with `app.max-history-messages` (env `MAX_HISTORY_MESSAGES`, `0` = no limit).
+- If the LLM call fails, the question that was just saved is deleted again, so the chat never keeps a question without an answer.
 - Each message stores the model that produced it. The AI Council uses this to show which model wrote each answer.
 - AI Council answers the judge did not pick (`judges_choice = false`) are saved and shown, but not sent to the LLM as history.
 - Deleting a chat deletes its messages first, then the chat.
@@ -124,9 +126,9 @@ Each item also has a co-owner, so the work and the knowledge are shared across t
 |---|---|---|---|---|---|
 | Rename a chat from the sidebar (the endpoint already exists) | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago | ✅ Done, PR #78 (08.12) and PR #83 (09.12) |
 | Sending a message without a chat creates a new chat automatically | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago | ✅ Done, PR #83 (09.12) |
-| Return `404` instead of `500` for a missing chat in `ChatService` | _new_ | S | Velislav Karabelyov | Abdel Rahman Moustafa | ❌ Not done. `GET`, `PUT` and `DELETE /api/chats/{id}` still return `500`. Moved to the next sprint |
-| Don't keep a question without an answer when the LLM call fails | _new_ | S | Theo Scarton Lago | Velislav Karabelyov | ❌ Not done. The question is saved before the LLM is called. Moved to the next sprint |
-| Limit how many earlier messages are sent to the LLM (TODO in `MessageService`) | _new_ | M | Theo Scarton Lago | Abdel Rahman Moustafa | ❌ Not done. The whole chat is still sent. Moved to the next sprint |
+| Return `404` instead of `500` for a missing chat in `ChatService` | _new_ | S | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done, branch `fix/further-needed-fixes` (15.12). `GET`, `PUT` and `DELETE /api/chats/{id}` return `404` |
+| Don't keep a question without an answer when the LLM call fails | _new_ | S | Theo Scarton Lago | Velislav Karabelyov | ✅ Done, branch `fix/further-needed-fixes` (15.12). If the LLM fails, the question is deleted again and the request fails with `502` |
+| Limit how many earlier messages are sent to the LLM (TODO in `MessageService`) | _new_ | M | Theo Scarton Lago | Abdel Rahman Moustafa | ✅ Done, branch `fix/further-needed-fixes` (15.12). Only the latest 10 messages are sent (`MAX_HISTORY_MESSAGES`) |
 | Backend tests for the chat and message endpoints | _new_ | M | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done by Theo Scarton Lago, PR #60 (09.12) |
 
 **Not in the plan, but done in Sprint 2:**

@@ -25,14 +25,16 @@ The examples are real responses from our system. Long texts and vectors are shor
 |---|---|---|---|
 | `GET /api/chats` | – | `200`, list of chats | – |
 | `POST /api/chats` | `{"title": "..."}` | `201`, the new chat | – |
-| `GET /api/chats/{id}` | – | `200`, the chat (without messages) | `500` if missing* |
-| `PUT /api/chats/{id}` | `{"title": "..."}` | `200`, the renamed chat | `500` if missing* |
-| `DELETE /api/chats/{id}` | – | `204`, chat and its messages deleted | `500` if missing* |
+| `GET /api/chats/{id}` | – | `200`, the chat (without messages) | `404` if missing* |
+| `PUT /api/chats/{id}` | `{"title": "..."}` | `200`, the renamed chat | `404` if missing* |
+| `DELETE /api/chats/{id}` | – | `204`, chat and its messages deleted | `404` if missing* |
 | `GET /api/chats/{chatId}/messages` | – | `200`, messages oldest first | `404` if missing |
-| `POST /api/chats/{chatId}/messages` | `{"content", "model"}` | `201`, question + answer | `404` if missing, `500` if the LLM fails |
-| `POST /api/chats/{chatId}/messages/council` | `{"content", "models"}` | `201`, question + judge's choice + other answer | `400` for 0 or more than 2 models, `404` if missing, `500` if both models fail |
+| `POST /api/chats/{chatId}/messages` | `{"content", "model"}` | `201`, question + answer | `404` if missing, `502` if the LLM fails** |
+| `POST /api/chats/{chatId}/messages/council` | `{"content", "models"}` | `201`, question + judge's choice + other answer | `400` for 0 or more than 2 models, `404` if missing, `502` if both models fail** |
 
-\* This should be `404`, but [ChatService.java](../backend/src/main/java/com/example/backend/service/ChatService.java) throws a plain `RuntimeException`. Still open at the end of Sprint 2.
+\* Until 15.12 these returned `500`, because [ChatService.java](../backend/src/main/java/com/example/backend/service/ChatService.java) threw a plain `RuntimeException`. Fixed on branch `fix/further-needed-fixes`.
+
+\*\* The question is deleted again, so the chat doesn't keep a question without an answer. Until 15.12 this returned `500` and kept the question. Fixed on branch `fix/further-needed-fixes`.
 
 The council endpoint was added in PR #75 (07.12) and changed to use a judge model in PR #94 (13.12).
 It is described in [multi-model-council.md](features/multi-model-council.md).
@@ -65,7 +67,7 @@ The backend ([MessageService.java](../backend/src/main/java/com/example/backend/
 4. if **no chunk is left**, or retrieval failed, it does **not** call the LLM. It saves and returns a fixed answer instead:
    "I couldn't find anything about this in the MARP regulations. Try rephrasing your question or using more specific terms.", with `model` set to `MARP Assistant`,
 5. otherwise it builds a system prompt with the MARP rules and each chunk labelled `[Title, p.N, URL]` (plus its publish date when known),
-6. sends that prompt plus the earlier messages of the chat to the LLM proxy. Council answers the judge did not pick are left out,
+6. sends that prompt plus the latest 10 messages of the chat to the LLM proxy (`MAX_HISTORY_MESSAGES`). Council answers the judge did not pick are left out,
 7. saves the answer as an `assistant` message and returns both.
 
 The first answer in a chat also sets the chat's title: the model writes a short title, or the question is used if that fails.
@@ -87,7 +89,7 @@ Things to know:
 - The model ID isn't checked; any ID is passed to OpenRouter.
 - The request class also has a `role` field, but it's ignored; questions are always saved as `user`.
 - If retrieval fails, the user gets the fixed "couldn't find anything" answer from step 4.
-- If the LLM fails, the question is already saved, so the chat keeps a question with no answer.
+- If the LLM fails, the question is deleted again and the backend returns `502`, so the chat never keeps a question with no answer.
 
 `GET /api/chats/{chatId}/messages` returns the same message objects for the whole chat.
 

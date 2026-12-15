@@ -82,7 +82,7 @@ Saves the question and the answers, and returns them with `201`: first the quest
 
 - If only one model answered, there is no third message.
 - `400` if `models` is empty or has more than 2 models. `404` if the chat doesn't exist.
-- If both models fail, the llm-proxy returns `502` and the backend fails the request. The question is already saved by then.
+- If both models fail, the llm-proxy returns `502`. The backend deletes the question again and returns `502` too, so the chat doesn't keep a question without an answer.
 
 ### Loading a chat: `GET /api/chats/{chatId}/messages`
 
