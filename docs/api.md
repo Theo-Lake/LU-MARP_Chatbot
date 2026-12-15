@@ -11,6 +11,10 @@ The Python services also have an interactive API page at `/docs` (e.g. http://lo
 | llm-proxy | `http://llmproxy:8000` | http://localhost:8000 | backend |
 | embedding-service | `http://embedding-service:8002` | http://localhost:8002 | retrieval-service |
 | document-service | `http://document-service:8001` | http://localhost:8001 | – (runs on start-up) |
+| chunking-service | `http://chunking-service:8004` | http://localhost:8004 | – (uses RabbitMQ) |
+| indexing-service | `http://indexing-service:8005` | http://localhost:8005 | – (uses RabbitMQ) |
+
+The chunking and indexing services only have a `/health` endpoint. They get their work from RabbitMQ (see [events.md](events.md)).
 
 The examples are real responses from our system. Long texts and vectors are shortened, and `…/marp/` stands for
 `https://www.lancaster.ac.uk/media/lancaster-university/content-assets/documents/student-based-services/asq/marp/`.
@@ -125,7 +129,7 @@ Empty or whitespace-only `text` gives `422`.
 ### `POST /embeddings/chunks`
 
 Embeds 1–256 chunks and returns each `id` and `metadata` unchanged with its vector.
-The indexer doesn't use it (it calls the model directly); it's there for embedding chunks over HTTP.
+Our own pipeline doesn't use it, because it gets its chunks from RabbitMQ. It's there for embedding chunks over HTTP.
 
 ```json
 { "chunks": [ { "id": "CTP-p15-c2", "text": "External examiners are appointed by the University.", "metadata": { "page_number": 15 } } ] }
@@ -178,6 +182,8 @@ It contains the full text of every PDF, so it's large.
 | llm-proxy | `{"message": "LLM endpoint is healthy", "status": "ok"}` |
 | document-service | `{"status": "ok"}` |
 | embedding-service | `{"status": "ok", "model": "sentence-transformers/all-MiniLM-L6-v2", "dimension": 384}` |
+| chunking-service | `{"status": "ok"}` |
+| indexing-service | `{"status": "ok"}` |
 | retrieval-service | `{"status": "ok"}` |
 
-Docker Compose uses these for the llm-proxy, embedding and retrieval services. The backend has no health endpoint yet.
+Docker Compose checks all of these except the document service. For the backend it uses `GET /actuator/health`.

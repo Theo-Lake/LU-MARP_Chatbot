@@ -1,6 +1,6 @@
 # Architecture
 
-The system has six services of our own plus three pieces of infrastructure (PostgreSQL, RabbitMQ, Qdrant).
+The system has eight services of our own plus three pieces of infrastructure (PostgreSQL, RabbitMQ, Qdrant).
 They all run as separate containers on one Docker network (`chatbot-network`) and reach each other by container name.
 No service imports another service's code; they only communicate over HTTP or RabbitMQ.
 
@@ -11,8 +11,10 @@ flowchart LR
     FE[frontend :4200]
     BE[backend :8080]
     RS[retrieval-service :8003]
-    ES[embedding-service :8002]
     DS[document-service :8001]
+    CS[chunking-service :8004]
+    ES[embedding-service :8002]
+    IS[indexing-service :8005]
     LP[llm-proxy :8000]
     DB[(PostgreSQL :5432)]
     Q[(Qdrant :6333)]
@@ -26,12 +28,13 @@ flowchart LR
     RS -->|HTTP| ES
     BE -->|JDBC| DB
     RS -->|HTTP| Q
-    ES -->|HTTP| Q
+    IS -->|HTTP| Q
     LP -->|HTTPS| OR
     DS -->|HTTPS| MARP
-    DS -.->|AMQP events| MQ
-    MQ -.->|AMQP events| ES
-    ES -.->|AMQP events| MQ
+    DS -.->|events| MQ
+    MQ <-.->|events| CS
+    MQ <-.->|events| ES
+    MQ <-.->|events| IS
 ```
 
 Solid lines are synchronous calls. Dotted lines are asynchronous events.
@@ -44,9 +47,11 @@ Solid lines are synchronous calls. Dotted lines are asynchronous events.
 | retrieval-service | embedding-service | HTTP `POST /embeddings/query` | Turn the question into a vector |
 | retrieval-service | Qdrant | HTTP (qdrant-client) | Vector search |
 | backend | PostgreSQL | JDBC (Spring Data JPA) | Save chats and messages |
-| document-service | embedding-service | RabbitMQ `document.extracted` | Hand over extracted documents |
-| document-service, embedding-service | RabbitMQ | `document.discovered`, `chunks.indexed` | Progress events, not consumed yet |
-| embedding-service | Qdrant | HTTP (qdrant-client) | Store chunk vectors |
+| document-service | chunking-service | RabbitMQ `document.extracted` | Pass on the extracted text |
+| chunking-service | embedding-service | RabbitMQ `document.chunked` | Pass on the chunks |
+| embedding-service | indexing-service | RabbitMQ `chunks.embedded` | Pass on the chunks with their vectors |
+| indexing-service | Qdrant | HTTP (qdrant-client) | Save the chunks and vectors |
+| document-service, indexing-service | nobody yet | RabbitMQ `document.discovered`, `chunks.indexed` | Show progress |
 | llm-proxy | OpenRouter | HTTPS | LLM call |
 
 Answering a question is synchronous because the user is waiting for the reply.
@@ -88,14 +93,15 @@ sequenceDiagram
 | Store | Contents | Written by |
 |---|---|---|
 | PostgreSQL (`chats`, `messages` tables) | Chat history | backend |
-| Qdrant (`marp_chunks` collection) | Chunk text, vector (384, cosine) and metadata: title, url, published, page_number, chunk_index | embedding-service |
-| RabbitMQ queues | Events waiting to be read | document-service, embedding-service |
+| Qdrant (`marp_chunks` collection) | Chunk text, vector (384, cosine) and metadata: title, url, published, page_number, chunk_index | indexing-service |
+| RabbitMQ queues | Events waiting to be read | document, chunking, embedding and indexing services |
 
 PostgreSQL and Qdrant use Docker volumes, so their data survives `docker compose down`.
 The PDFs themselves aren't stored; they are downloaded and processed in memory.
 
 ## Main design decisions
 
+- **One job per service.** Chunking, embedding and indexing used to be one service. Now each is separate, so we can change, test or restart one without touching the others.
 - **One LLM proxy.** Only the llm-proxy has the OpenRouter key. The backend never deals with OpenRouter directly.
 - **Chunks never cross a page.** Each chunk is 150 words with a 30-word overlap, cut within one page. That way every chunk has exactly one page number to cite.
 - **Same model for chunks and questions.** The retrieval service doesn't load the model. It asks the embedding service, so both sides always use the same model.
@@ -104,4 +110,4 @@ The PDFs themselves aren't stored; they are downloaded and processed in memory.
 - **Start-up order.** Compose waits for health checks:
   - The backend waits for the database, the retrieval service and the llm-proxy.
   - The retrieval service waits for the embedding service.
-  - The document and embedding services wait for RabbitMQ.
+  - The document, chunking, embedding and indexing services wait for RabbitMQ. The indexing service also waits for Qdrant to start.
