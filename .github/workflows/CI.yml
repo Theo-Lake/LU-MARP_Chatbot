@@ -88,6 +88,7 @@ jobs:
       - run: npm ci
       # Formatting: fails if any file in src/ is not formatted with Prettier
       - run: npm run format:check
+      - run: npm test -- --watch=false
       - run: npm run build
 
   docker-build:
