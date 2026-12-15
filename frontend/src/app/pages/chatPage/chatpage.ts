@@ -20,7 +20,7 @@ import { MessageResponse } from '../../models/message/messageResponse';
 
 const JUDGING_MESSAGE_MS = 2000;
 
-// Must match MessageService.NO_CONTEXT_MODEL in the backend.
+// Must match MessageService.NO_CONTEXT_MODEL in the orchestrator.
 const NO_CONTEXT_MODEL = 'MARP Assistant';
 
 @Component({
@@ -113,7 +113,7 @@ export class Chatpage implements OnInit {
   }
 
   // Rename a chat. The sidebar shows the new name straight away, and goes back to the old one
-  // if the backend could not save it.
+  // if the orchestrator could not save it.
   renameConversation(id: number, title: string): void {
     const previous = this.conversations().find((c) => c.id === id)?.title;
     this.conversations.update((list) => list.map((c) => (c.id === id ? { ...c, title } : c)));
@@ -195,7 +195,7 @@ export class Chatpage implements OnInit {
       );
   }
 
-  // Turns backend messages into chat bubbles. A council answer the judge did not pick gets no
+  // Turns orchestrator messages into chat bubbles. A council answer the judge did not pick gets no
   // bubble of its own: it is attached to the judge's choice, which always comes just before it.
   private toChatMessages(list: MessageResponse[]): ChatMessage[] {
     const result: ChatMessage[] = [];
@@ -217,7 +217,7 @@ export class Chatpage implements OnInit {
     return result;
   }
 
-  // AI Council: two models answer, then a judge model picks the better one. The backend saves both.
+  // AI Council: two models answer, then a judge model picks the better one. The orchestrator saves both.
   private askCouncil(chatId: number, text: string, isFirstMessage: boolean): void {
     const asked = this.councilModels();
     this.loadingModels.set(asked);
