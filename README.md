@@ -1,7 +1,8 @@
 # MARP-Guide
 
 [![CI](https://github.com/Theo-Lake/LU-MARP_Chatbot/actions/workflows/CI.yml/badge.svg)](https://github.com/Theo-Lake/LU-MARP_Chatbot/actions/workflows/CI.yml)
-[![codecov](https://codecov.io/gh/OWNER/REPO/branch/main/graph/badge.svg)](https://codecov.io/gh/OWNER/REPO)
+![Backend coverage](.github/badges/backend-coverage.svg)
+![Python coverage](.github/badges/python-coverage.svg)
 
 A chatbot that answers questions about Lancaster University's
 [Manual of Academic Regulations and Procedures (MARP)](https://www.lancaster.ac.uk/academic-standards-and-quality/regulations-and-policies/manual-of-academic-regulations-and-procedures/).
