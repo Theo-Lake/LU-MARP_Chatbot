@@ -28,7 +28,9 @@ async def consume(embedder):
                         event = json.loads(message.body)
                         chunks = event["chunks"]
 
-                        texts = [chunk["text"] for chunk in chunks]
+                        # The title is only added to the vector, so a search also matches the document.
+                        title = event["document"]["title"]
+                        texts = [f"{title}. {chunk['text']}" for chunk in chunks]
                         vectors = await asyncio.to_thread(embedder.embed, texts) if texts else []
 
                         for chunk, vector in zip(chunks, vectors):

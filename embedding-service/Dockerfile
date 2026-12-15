@@ -38,7 +38,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # DOWNLOAD THE MODEL AT BUILD TIME
 # The model is stored inside the image, so the container does not need
 # the internet to start and does not download it again on every restart.
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5')"
 
 # Tell the Hugging Face libraries to only use the model stored in the image.
 ENV HF_HUB_OFFLINE=1
