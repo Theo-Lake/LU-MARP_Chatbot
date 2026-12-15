@@ -166,6 +166,40 @@ public class MessageServiceTest {
   }
 
   @Test
+  void createMessage_llmWritesPassageBeforeTheNumber_showsFullCitation() {
+    String expected = "According to [Appeals, p.5, https://marp/appeals], you have 15 days.";
+
+    assertThat(answerShownFor("According to Passage [2], you have 15 days.")).isEqualTo(expected);
+    assertThat(answerShownFor("According to Passage 2, you have 15 days.")).isEqualTo(expected);
+  }
+
+  @Test
+  void createMessage_earlierAnswerHasCitations_sendsItWithoutGaps() {
+    Chat testChat = stubExistingChat();
+    when(messageRepository.findByChatIdOrderByCreatedAtAsc(CHAT_ID))
+        .thenReturn(
+            List.of(
+                message(
+                    "According to Passage [Appeals, p.5, https://marp/appeals], you have 15 days. "
+                        + "Late work loses 10% [Handbook, p.3, https://marp/handbook]",
+                    testChat, MessageRole.assistant)));
+    when(retrievalClient.search(any()))
+        .thenReturn(
+            searchResponse(
+                searchResult("Handbook", 3, "https://marp/handbook", "Late work loses 10%")));
+    when(llmProxyClient.generate(any())).thenReturn(llmResponse("10% [1].", "TestModel"));
+
+    messageService.createMessage(
+        CHAT_ID, messageRequest("How much do I lose if my work is late?", "TestModel"));
+
+    ArgumentCaptor<CreateLLMproxyRequest> captor =
+        ArgumentCaptor.forClass(CreateLLMproxyRequest.class);
+    verify(llmProxyClient).generate(captor.capture());
+    assertThat(captor.getValue().getMessages().get(1).getContent().trim())
+        .isEqualTo("According to Appeals, you have 15 days. Late work loses 10%");
+  }
+
+  @Test
   void createMessage_llmCitesUnknownPassage_removesCitation() {
     assertThat(answerShownFor("You have 15 days [9].")).isEqualTo("You have 15 days .");
   }
