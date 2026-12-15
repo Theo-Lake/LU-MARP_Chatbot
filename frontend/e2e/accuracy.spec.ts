@@ -2,27 +2,27 @@
 import { test, expect, APIRequestContext } from '@playwright/test';
 import { QUESTIONS } from './questions';
 
-const BACKEND_URL = 'http://localhost:8080/api/chats';
+const ORCHESTRATOR_URL = 'http://localhost:8080/api/chats';
 const MODEL = 'meta-llama/llama-3.1-8b-instruct'; // the default model in the chat
 const REQUIRED_ACCURACY = 0.9;
 
 // Each question gets its own chat, so earlier answers can't help or confuse the chatbot.
 async function askChatbot(request: APIRequestContext, question: string): Promise<string> {
-  const created = await request.post(BACKEND_URL, { data: { title: 'Citation test' } });
+  const created = await request.post(ORCHESTRATOR_URL, { data: { title: 'Citation test' } });
   const chat = await created.json();
 
   try {
-    const response = await request.post(`${BACKEND_URL}/${chat.id}/messages`, {
+    const response = await request.post(`${ORCHESTRATOR_URL}/${chat.id}/messages`, {
       data: { content: question, model: MODEL },
       timeout: 120_000,
     });
     if (!response.ok()) {
-      throw new Error(`the backend returned ${response.status()}`);
+      throw new Error(`the orchestrator returned ${response.status()}`);
     }
     const messages: { role: string; content: string }[] = await response.json();
     return messages.find((m) => m.role === 'assistant')?.content ?? '';
   } finally {
-    await request.delete(`${BACKEND_URL}/${chat.id}`);
+    await request.delete(`${ORCHESTRATOR_URL}/${chat.id}`);
   }
 }
 
