@@ -56,7 +56,10 @@ public class MessageService {
       3. End every sentence that states a fact with the number of its passage in square \
       brackets, for example: "The fee is 20 pounds [2]." Use only the passage numbers below. \
       Do not write titles, page numbers or links as citations, and do not write "According to \
-      Passage". Do this even if earlier answers in this chat have no numbers.
+      Passage". Do this even if earlier answers in this chat have no numbers. \
+      Every answer must cite at least two different passages, for example: "The fee is 20 \
+      pounds [2]. It must be paid within 10 days [5]." Cite only passages that support what \
+      you say. If only one passage does, cite that one.
       4. If the passages answer only part of the question, answer that part and say clearly \
       which part is not covered in MARP.
       5. If the passages do not answer the question, reply only: "I could not find this in \
