@@ -82,6 +82,10 @@ public class MessageService {
   @Value("${app.retrieval-min-score:0.25}")
   private double minScore;
 
+  // How many of the chat's latest messages are sent to the LLM as history. 0 means all of them.
+  @Value("${app.max-history-messages:10}")
+  private int maxHistoryMessages;
+
   public MessageService(
       MessageRepository messageRepository,
       ChatRepository chatRepository,
@@ -133,7 +137,12 @@ public class MessageService {
     CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
     proxyRequest.setMessages(proxyMessages);
     proxyRequest.setModel(request.getModel());
-    LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
+    LLMproxyResponse response;
+    try {
+      response = llmProxyClient.generate(proxyRequest);
+    } catch (RestClientException e) {
+      throw llmFailed(chatId, messageUser, e);
+    }
     log.info("Chat {}: answered by {}", chatId, response.getModel());
     Message messageAssistant =
         messageRepository.save(
@@ -182,7 +191,12 @@ public class MessageService {
     CreateCouncilRequest councilRequest = new CreateCouncilRequest();
     councilRequest.setMessages(proxyMessages);
     councilRequest.setModels(models);
-    List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
+    List<LLMproxyResponse> answers;
+    try {
+      answers = llmProxyClient.generateCouncil(councilRequest);
+    } catch (RestClientException e) {
+      throw llmFailed(chatId, messageUser, e);
+    }
 
     // Saving judges chosen answer
     Message judgeChoice =
@@ -211,6 +225,14 @@ public class MessageService {
     }
 
     return result;
+  }
+
+  // The LLM call failed: delete the question that was just saved, so the chat doesn't keep a
+  // question without an answer. The frontend gets 502 and shows an error message.
+  private ResponseStatusException llmFailed(Long chatId, Message question, RestClientException e) {
+    messageRepository.delete(question);
+    log.warn("Chat {}: the LLM failed, so the question was removed: {}", chatId, e.getMessage());
+    return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The model could not answer", e);
   }
 
   private void generateTitle(Chat chat, String question, String model) {
@@ -309,21 +331,20 @@ public class MessageService {
     systemMessage.setContent(SYSTEM_PROMPT + context);
     proxyMessages.add(systemMessage);
 
-    // Making the proxyMessage list from the message model (message model has
-    // additional variables that aren't neede
-    for (Message m : history) {
-      if (Boolean.FALSE.equals(m.getJudgesChoice())) {
-        continue; // council answer that wasn't chosen isn't send to llm.
-      }
+    // The chat history, oldest first. A council answer the judge didn't pick isn't sent.
+    // Only the latest maxHistoryMessages are sent, so long chats don't make the prompt too long.
+    // The current question is the last message, so it is always included.
+    List<Message> sent =
+        history.stream().filter(m -> !Boolean.FALSE.equals(m.getJudgesChoice())).toList();
+    if (maxHistoryMessages > 0 && sent.size() > maxHistoryMessages) {
+      sent = sent.subList(sent.size() - maxHistoryMessages, sent.size());
+    }
+    for (Message m : sent) {
       ProxyMessage pm = new ProxyMessage();
       pm.setRole(m.getRole());
       pm.setContent(m.getContent());
       proxyMessages.add(pm);
     }
-    // TODO we must make a button to reset context, and also for context to be reset
-    // after n messages
-    // instead of just creating a new data type and adding a new data structure,
-    // cost is time and space complexity. Of course in this s
 
     log.info("Chat {}: {} chunks retrieved", chatId, results.size());
     return proxyMessages;
