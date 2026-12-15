@@ -107,8 +107,7 @@ public class MessageServiceTest {
     ArgumentCaptor<CreateLLMproxyRequest> captor =
         ArgumentCaptor.forClass(CreateLLMproxyRequest.class);
 
-    // Catching citations that live in the PROMPT not in the result or llm, and verifies that
-    // generate was called.
+    // Catching the passages that live in the PROMPT, and verifies that generate was called.
     verify(llmProxyClient).generate(captor.capture());
 
     // getting the value
@@ -117,7 +116,57 @@ public class MessageServiceTest {
     // checking if the system message is not the user message.
     assertThat(systemMessage.getRole()).isEqualTo(MessageRole.system);
 
-    // asserting that the fake retrieval returned the correct fake passage.
-    assertThat(systemMessage.getContent()).contains("[Handbook, p.3, https://marp/handbook]");
+    // asserting that the fake passage is in the prompt, with a number the LLM can cite.
+    assertThat(systemMessage.getContent()).contains("[1] Handbook\nLate work loses 10%");
+  }
+
+  // Sends a question with two fake passages, and returns the answer that is saved and shown.
+  private String answerShownFor(String llmAnswer) {
+    Chat testChat = stubExistingChat();
+    when(messageRepository.findByChatIdOrderByCreatedAtAsc(CHAT_ID))
+        .thenReturn(List.of(message("Earlier question", testChat, MessageRole.user)));
+    when(retrievalClient.search(any()))
+        .thenReturn(
+            searchResponse(
+                searchResult("Handbook", 3, "https://marp/handbook", "Late work loses 10%"),
+                searchResult("Appeals", 5, "https://marp/appeals", "Appeal within 15 days")));
+    when(llmProxyClient.generate(any())).thenReturn(llmResponse(llmAnswer, "TestModel"));
+
+    return messageService
+        .createMessage(
+            CHAT_ID, messageRequest("How long do I have to appeal a late mark?", "TestModel"))
+        .get(1)
+        .getContent();
+  }
+
+  @Test
+  void createMessage_llmCitesPassageNumber_showsFullCitation() {
+    assertThat(answerShownFor("You have 15 days [2]."))
+        .isEqualTo("You have 15 days [Appeals, p.5, https://marp/appeals].");
+  }
+
+  @Test
+  void createMessage_llmCitesTwoPassagesTogether_showsBothCitations() {
+    assertThat(answerShownFor("See [1, 2]."))
+        .isEqualTo(
+            "See [Handbook, p.3, https://marp/handbook] [Appeals, p.5, https://marp/appeals].");
+  }
+
+  @Test
+  void createMessage_llmJoinsPassagesWithAnd_showsBothCitations() {
+    assertThat(answerShownFor("See [1 and 2]."))
+        .isEqualTo(
+            "See [Handbook, p.3, https://marp/handbook] [Appeals, p.5, https://marp/appeals].");
+  }
+
+  @Test
+  void createMessage_llmAddsRegulationNumber_showsOnlyThePassage() {
+    assertThat(answerShownFor("You have 15 days [2, AA 1.3]."))
+        .isEqualTo("You have 15 days [Appeals, p.5, https://marp/appeals].");
+  }
+
+  @Test
+  void createMessage_llmCitesUnknownPassage_removesCitation() {
+    assertThat(answerShownFor("You have 15 days [9].")).isEqualTo("You have 15 days .");
   }
 }

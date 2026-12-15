@@ -18,6 +18,9 @@ import com.example.backend.repository.ChatRepository;
 import com.example.backend.repository.MessageRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +42,7 @@ public class MessageService {
   public static final String NO_CONTEXT_MODEL = "MARP Assistant";
 
   // Rules for the LLM. The MARP passages are appended after them in buildPrompt.
-  // The citation form [Title, p.N, URL] must stay as it is: the frontend turns it into a link.
+  // The LLM only cites passage numbers, e.g. [2]. addCitations replaces them with the real source.
   private static final String SYSTEM_PROMPT =
       """
       You are the MARP Assistant for Lancaster University. You answer questions about the \
@@ -50,8 +53,9 @@ public class MessageService {
       guess what the regulations "usually" say.
       2. Never invent or change numbers, percentages, deadlines, dates, regulation numbers or \
       names. Quote them exactly as they appear in the passages.
-      3. Cite every fact with its passage, in the form [Title, p.N, URL], copied exactly from \
-      the passage header.
+      3. After every fact, cite the number of the passage it comes from in square brackets, \
+      for example [2]. Use only the passage numbers below. Do not write titles, page numbers \
+      or links as citations.
       4. If the passages answer only part of the question, answer that part and say clearly \
       which part is not covered in MARP.
       5. If the passages do not answer the question, reply only: "I could not find this in \
@@ -69,6 +73,19 @@ public class MessageService {
       MARP passages:
 
       """;
+
+  // A citation written by the LLM: [2], [1, 3], [1 and 3], [Passage 2] or [2, MD 3.1]. Anything
+  // after the passage numbers, such as a regulation number, is ignored.
+  private static final Pattern PASSAGE_NUMBERS =
+      Pattern.compile(
+          "\\[(?:passages?\\s*)?(\\d+(?:\\s*(?:,|;|&|and)\\s*\\d+)*)(?:\\s*[,;][^\\[\\]]*)?]",
+          Pattern.CASE_INSENSITIVE);
+
+  // A full citation, as added by addCitations.
+  private static final String FULL_CITATION = "\\[[^\\[\\]]+, p\\.\\d+, https?://[^\\s\\]]+]";
+
+  // The messages for the LLM, and the passages in them: passage [1] is the first source.
+  private record Prompt(List<ProxyMessage> messages, List<SearchResult> sources) {}
 
   // Questions this short ("what about postgrads?") are treated as follow-ups: the previous
   // question is searched with them, because on their own they match the wrong MARP passages.
@@ -117,10 +134,10 @@ public class MessageService {
         messageRepository.save(
             new Message(request.getContent(), chat, MessageRole.user, request.getModel()));
 
-    List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
+    Prompt prompt = buildPrompt(chatId, request.getContent());
 
     // No MARP passages found: reply with the hardcoded message and do not call the LLM.
-    if (proxyMessages == null) {
+    if (prompt == null) {
       Message messageAssistant =
           messageRepository.save(
               new Message(NO_CONTEXT_REPLY, chat, MessageRole.assistant, NO_CONTEXT_MODEL));
@@ -131,13 +148,17 @@ public class MessageService {
     }
 
     CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
-    proxyRequest.setMessages(proxyMessages);
+    proxyRequest.setMessages(prompt.messages());
     proxyRequest.setModel(request.getModel());
     LLMproxyResponse response = llmProxyClient.generate(proxyRequest);
     log.info("Chat {}: answered by {}", chatId, response.getModel());
     Message messageAssistant =
         messageRepository.save(
-            new Message(response.getContent(), chat, MessageRole.assistant, response.getModel()));
+            new Message(
+                addCitations(response.getContent(), prompt.sources()),
+                chat,
+                MessageRole.assistant,
+                response.getModel()));
 
     if (isFirstMessage) {
       generateTitle(chat, request.getContent(), request.getModel());
@@ -165,10 +186,10 @@ public class MessageService {
     Message messageUser =
         messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
 
-    List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
+    Prompt prompt = buildPrompt(chatId, request.getContent());
 
     // No MARP passages found: save one hardcoded answer and do not call the LLMs.
-    if (proxyMessages == null) {
+    if (prompt == null) {
       if (isFirstMessage) {
         setTitle(chat, request.getContent());
       }
@@ -180,14 +201,17 @@ public class MessageService {
     }
 
     CreateCouncilRequest councilRequest = new CreateCouncilRequest();
-    councilRequest.setMessages(proxyMessages);
+    councilRequest.setMessages(prompt.messages());
     councilRequest.setModels(models);
     List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
 
     // Saving judges chosen answer
     Message judgeChoice =
         new Message(
-            answers.get(0).getContent(), chat, MessageRole.assistant, answers.get(0).getModel());
+            addCitations(answers.get(0).getContent(), prompt.sources()),
+            chat,
+            MessageRole.assistant,
+            answers.get(0).getModel());
     judgeChoice.setJudgesChoice(true);
     judgeChoice = messageRepository.save(judgeChoice);
 
@@ -198,7 +222,10 @@ public class MessageService {
     if (answers.size() > 1) {
       Message judgeChoice2 =
           new Message(
-              answers.get(1).getContent(), chat, MessageRole.assistant, answers.get(1).getModel());
+              addCitations(answers.get(1).getContent(), prompt.sources()),
+              chat,
+              MessageRole.assistant,
+              answers.get(1).getModel());
       judgeChoice2.setJudgesChoice(false); // THIS IS NOT WHAT THE JUDGE CHOSE!
       judgeChoice2 = messageRepository.save(judgeChoice2);
       result.add(new MessageResponse(judgeChoice2));
@@ -253,8 +280,37 @@ public class MessageService {
     log.info("Chat {}: titled '{}'", chat.getId(), title);
   }
 
+  // Replaces the passage numbers in an answer with [Title, p.N, URL]. That form must stay as it
+  // is: the frontend turns it into a link. Numbers that do not match a passage are removed.
+  private String addCitations(String answer, List<SearchResult> sources) {
+    if (answer == null) {
+      return null;
+    }
+
+    return PASSAGE_NUMBERS
+        .matcher(answer)
+        .replaceAll(match -> {
+          String citations =
+              Pattern.compile("\\d+")
+                  .matcher(match.group(1))
+                  .results()
+                  .map(number -> number.group())
+                  .filter(number -> number.length() <= 3)
+                  .map(number -> Integer.parseInt(number))
+                  .filter(number -> number >= 1 && number <= sources.size())
+                  .map(number -> citation(sources.get(number - 1)))
+                  .distinct()
+                  .collect(Collectors.joining(" "));
+          return Matcher.quoteReplacement(citations);
+        });
+  }
+
+  private String citation(SearchResult source) {
+    return "[" + source.getTitle() + ", p." + source.getPageNumber() + ", " + source.getUrl() + "]";
+  }
+
   // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.
-  private List<ProxyMessage> buildPrompt(Long chatId, String question) {
+  private Prompt buildPrompt(Long chatId, String question) {
 
     List<Message> history = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId);
     String searchQuery = searchQuery(question, history);
@@ -262,7 +318,7 @@ public class MessageService {
     List<SearchResult> results;
     try {
       SearchResponse searchResponse =
-          retrievalClient.search(new CreateSearchRequest(searchQuery, 5));
+          retrievalClient.search(new CreateSearchRequest(searchQuery, 10));
       results = searchResponse.getResults();
     } catch (RestClientException e) {
       log.warn("Retrieval failed, replying without calling the LLM: {}", e.getMessage());
@@ -289,15 +345,9 @@ public class MessageService {
     List<ProxyMessage> proxyMessages = new ArrayList<>();
 
     StringBuilder context = new StringBuilder();
-    for (SearchResult r : results) {
-      context
-          .append("[")
-          .append(r.getTitle())
-          .append(", p.")
-          .append(r.getPageNumber())
-          .append(", ")
-          .append(r.getUrl())
-          .append("]");
+    for (int i = 0; i < results.size(); i++) {
+      SearchResult r = results.get(i);
+      context.append("[").append(i + 1).append("] ").append(r.getTitle());
       if (r.getPublished() != null && !r.getPublished().isBlank()) {
         context.append(" (published ").append(r.getPublished()).append(")");
       }
@@ -317,7 +367,11 @@ public class MessageService {
       }
       ProxyMessage pm = new ProxyMessage();
       pm.setRole(m.getRole());
-      pm.setContent(m.getContent());
+      // Old citations are left out, so the LLM does not copy them instead of using numbers.
+      pm.setContent(
+          m.getRole() == MessageRole.assistant
+              ? m.getContent().replaceAll(FULL_CITATION, "")
+              : m.getContent());
       proxyMessages.add(pm);
     }
     // TODO we must make a button to reset context, and also for context to be reset
@@ -326,7 +380,7 @@ public class MessageService {
     // cost is time and space complexity. Of course in this s
 
     log.info("Chat {}: {} chunks retrieved", chatId, results.size());
-    return proxyMessages;
+    return new Prompt(proxyMessages, results);
   }
 
   private String searchQuery(String question, List<Message> history) {
