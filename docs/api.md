@@ -30,8 +30,12 @@ The examples are real responses from our system. Long texts and vectors are shor
 | `DELETE /api/chats/{id}` | – | `204`, chat and its messages deleted | `500` if missing* |
 | `GET /api/chats/{chatId}/messages` | – | `200`, messages oldest first | `404` if missing |
 | `POST /api/chats/{chatId}/messages` | `{"content", "model"}` | `201`, question + answer | `404` if missing, `500` if the LLM fails |
+| `POST /api/chats/{chatId}/messages/council` | `{"content", "models"}` | `201`, question + judge's choice + other answer | `400` for 0 or more than 2 models, `404` if missing, `500` if both models fail |
 
-\* This should be `404`, but [ChatService.java](../backend/src/main/java/com/example/backend/service/ChatService.java) throws a plain `RuntimeException`.
+\* This should be `404`, but [ChatService.java](../backend/src/main/java/com/example/backend/service/ChatService.java) throws a plain `RuntimeException`. Still open at the end of Sprint 2.
+
+The council endpoint was added in PR #75 (07.12) and changed to use a judge model in PR #94 (13.12).
+It is described in [multi-model-council.md](features/multi-model-council.md).
 
 A chat is `{"id": 11, "title": "Chat"}`. A message looks like this:
 
@@ -42,22 +46,33 @@ A chat is `{"id": 11, "title": "Chat"}`. A message looks like this:
 | `role` | `user` or `assistant` |
 | `model` | OpenRouter model ID chosen for this message |
 | `createdAt` | Local time it was saved, no time zone |
+| `judgesChoice` | AI Council only: `true` for the judge's choice, `false` for the other answer, `null` for every other message. Added in PR #94 (13.12) |
 
 ### Asking a question: `POST /api/chats/{chatId}/messages`
 
 This is the main RAG endpoint.
 
 ```json
-{ "content": "How long do I have to appeal after my exam?", "model": "nvidia/nemotron-3.5-super-vl:free" }
+{ "content": "How long do I have to appeal after my exam?", "model": "meta-llama/llama-3.1-8b-instruct" }
 ```
 
 The backend ([MessageService.java](../backend/src/main/java/com/example/backend/service/MessageService.java)):
 
 1. saves the question as a `user` message,
-2. asks the retrieval service for the 5 closest chunks (`POST /search`, `k = 5`),
-3. if any come back, adds a system prompt with each chunk labelled `[Title, p.N, URL]`, telling the model to answer only from them, cite them, and say so if the answer isn't there,
-4. sends that prompt plus all earlier messages of the chat to the LLM proxy,
-5. saves the answer as an `assistant` message and returns both.
+2. asks the retrieval service for the 5 closest chunks (`POST /search`, `k = 5`).
+   A short follow-up question (6 words or fewer, e.g. "What about postgrads?") is searched together with the previous question,
+3. drops chunks with a score below `0.25` (`RETRIEVAL_MIN_SCORE`),
+4. if **no chunk is left**, or retrieval failed, it does **not** call the LLM. It saves and returns a fixed answer instead:
+   "I couldn't find anything about this in the MARP regulations. Try rephrasing your question or using more specific terms.", with `model` set to `MARP Assistant`,
+5. otherwise it builds a system prompt with the MARP rules and each chunk labelled `[Title, p.N, URL]` (plus its publish date when known),
+6. sends that prompt plus the earlier messages of the chat to the LLM proxy. Council answers the judge did not pick are left out,
+7. saves the answer as an `assistant` message and returns both.
+
+The first answer in a chat also sets the chat's title: the model writes a short title, or the question is used if that fails.
+
+Steps 2–5 were added in PR #97 (15.12). Before that, every question went to the LLM, with or without MARP passages.
+
+This response was recorded in Sprint 1, before the models were changed in PR #94 (13.12):
 
 ```json
 [
@@ -71,7 +86,7 @@ The backend ([MessageService.java](../backend/src/main/java/com/example/backend/
 Things to know:
 - The model ID isn't checked; any ID is passed to OpenRouter.
 - The request class also has a `role` field, but it's ignored; questions are always saved as `user`.
-- If retrieval fails, step 3 is skipped and the LLM gets the question without MARP context.
+- If retrieval fails, the user gets the fixed "couldn't find anything" answer from step 4.
 - If the LLM fails, the question is already saved, so the chat keeps a question with no answer.
 
 `GET /api/chats/{chatId}/messages` returns the same message objects for the whole chat.
@@ -105,7 +120,8 @@ Turns the query into a vector (via the embedding service) and returns the closes
 ```
 
 `score` is cosine similarity (higher is closer) and `published` is the PDF's modification date or `null`.
-There is no minimum score, so you always get `k` results, even if none are relevant.
+The retrieval service has no minimum score, so you always get `k` results, even if none are relevant.
+The backend filters out results below `0.25` itself (see step 3 above).
 
 Errors: `422` for an empty query or `k` outside 1–20; `503` `{"detail": "Search is not available"}` if the embedding service or Qdrant is down.
 
@@ -148,22 +164,46 @@ Errors: `422` if a rule is broken (e.g. `"chunk ids must be unique"`); `500` `{"
 ### `POST /llm/generate`
 
 Forwards a conversation to OpenRouter and returns the reply. The proxy adds the API key, so no other service has it.
-`role` is `system`, `user` or `assistant`. Below is what the backend sends (real prompt template, passages shortened):
+`role` is `system`, `user` or `assistant`. Below is what the backend sends (prompt and passages shortened).
+The full system prompt has 9 rules and is `SYSTEM_PROMPT` in [MessageService.java](../backend/src/main/java/com/example/backend/service/MessageService.java). It was rewritten in PR #97 (15.12).
 
 ```json
 {
-  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "model": "meta-llama/llama-3.1-8b-instruct",
   "messages": [
-    { "role": "system", "content": "Answer the question using only the MARP passages below. Cite the title, page number and link for each fact, in the form [Title, p.N, URL]. If the answer is not in the passages, say you could not find it in MARP.\n\n[Academic Appeals, p.3, …/marp/Academic-Appeals.pdf] 1.5 and AA 1.6 must appeal within 15 calendar days ...\n\n" },
+    { "role": "system", "content": "You are the MARP Assistant for Lancaster University. You answer questions about the Manual of Academic Regulations and Procedures (MARP) using ONLY the passages below.\n\nRules:\n1. Use only facts stated in the passages. ...\n9. Be concise and clear. ...\n\nMARP passages:\n\n[Academic Appeals, p.3, …/marp/Academic-Appeals.pdf] (published 2026-09-07T08:05:07+01:00)\n1.5 and AA 1.6 must appeal within 15 calendar days ...\n\n" },
     { "role": "user", "content": "How long do I have to appeal after my exam?" }
   ]
 }
 ```
 ```json
-{ "model": "nvidia/nemotron-3.5-super-vl:free", "content": "You normally have **15 calendar days** ... [Academic Appeals, p.3, …/marp/Academic-Appeals.pdf]" }
+{ "model": "meta-llama/llama-3.1-8b-instruct", "content": "You have **15 calendar days** ... [Academic Appeals, p.3, …/marp/Academic-Appeals.pdf]" }
 ```
 
 If OpenRouter times out (60 s), returns an error or can't be reached, the proxy logs why and returns `500`.
+
+### `POST /llm/council`
+
+Asks several models the same conversation at the same time, then asks a **judge model** which answer is better.
+Added in PR #75 (07.12); the judge was added in PR #94 (13.12). See [multi-model-council.md](features/multi-model-council.md).
+
+```json
+{
+  "models": ["meta-llama/llama-3.1-8b-instruct", "google/gemma-3-12b-it"],
+  "messages": [ { "role": "system", "content": "..." }, { "role": "user", "content": "How long do I have to appeal after my exam?" } ]
+}
+```
+```json
+[
+  { "model": "google/gemma-3-12b-it", "content": "Appeals must be made within 15 days ..." },
+  { "model": "meta-llama/llama-3.1-8b-instruct", "content": "You have 15 days ..." }
+]
+```
+
+- The **judge's choice is always first**. The judge is `mistralai/mistral-nemo` (`JUDGE_MODEL` in `llm-proxy/app/config.py`).
+- The judge gets the question, the MARP passages and both answers, and replies `A` or `B`. If it fails or replies with anything else, the first answer is kept.
+- A model that fails is left out of the list. If only one answer is left, the judge is not called.
+- `502` `{"detail": "All council models failed"}` if every model fails.
 
 ## Document service (port 8001)
 

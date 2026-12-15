@@ -1,9 +1,12 @@
 # Tier 1 feature: Chat History Persistence
 
+> Status at the end of Sprint 2: implemented. 3 of the 6 planned Sprint 2 items are done, and 6 more improvements were added.
+> See [Plan and status](#plan-and-status).
+
 ## What
 
 Every chat and every message is saved in PostgreSQL.
-Users can see their past chats in the sidebar, open one to read it again, continue it, or delete it.
+Users can see their past chats in the sidebar, open one to read it again, continue it, rename it or delete it.
 
 **Why we chose it:** Students often come back to the same regulations.
 Saving chats lets them reread answers and ask follow-up questions without starting again.
@@ -64,6 +67,7 @@ No other service changes.
 | `DELETE /api/chats/{id}` | Delete a chat and its messages |
 | `GET /api/chats/{chatId}/messages` | Get a chat's messages |
 | `POST /api/chats/{chatId}/messages` | Ask a question and save the question and the answer |
+| `POST /api/chats/{chatId}/messages/council` | Ask the AI Council and save the question and both answers (Tier 2, see [multi-model-council.md](multi-model-council.md)) |
 
 Request and response examples are in [api.md](../api.md).
 
@@ -88,10 +92,12 @@ erDiagram
         text content
         varchar model "OpenRouter model ID"
         timestamp created_at
+        boolean judges_choice "AI Council only, else null"
     }
 ```
 
 The tables are created by Hibernate from the JPA entities (`ddl-auto: update`).
+`judges_choice` was added in Sprint 2 for the AI Council (PR #94, 13.12). Hibernate added the column to the existing table on start-up; old messages have `null`.
 
 ## How
 
@@ -99,36 +105,51 @@ The tables are created by Hibernate from the JPA entities (`ddl-auto: update`).
 - Messages are loaded with `findByChatIdOrderByCreatedAtAsc`, so a chat is always shown in the order it was written.
 - When a question is asked, the backend loads the chat's previous messages and sends them to the LLM together with the MARP passages.
   - This lets follow-up questions like "What about bachelors?" work.
-- Each message stores the model that produced it, which the multi-model feature will need.
+- Each message stores the model that produced it. The AI Council uses this to show which model wrote each answer.
+- AI Council answers the judge did not pick (`judges_choice = false`) are saved and shown, but not sent to the LLM as history.
 - Deleting a chat deletes its messages first, then the chat.
 
 **Alternative considered:** We considered saving chats in the browser's localStorage.
 We chose PostgreSQL so chats survive a browser reset, and so the backend can send earlier messages to the LLM as context.
 
-## Plan
+## Plan and status
 
-Sprint 2 backlog items:
+This plan was written at the end of Sprint 1 (11.11). The status columns were filled in at the end of Sprint 2 (15.12), from the merged pull requests.
 
 Sizes are rough: S = up to half a day, M = 1–2 days.
 Owners are the team members who wrote the related code in Sprint 1.
 Each item also has a co-owner, so the work and the knowledge are shared across the team.
 
-| Item | Issue | Size | Owner | Co-owner |
-|---|---|---|---|---|
-| Rename a chat from the sidebar (the endpoint already exists) | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago |
-| Sending a message without a chat creates a new chat automatically | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago |
-| Return `404` instead of `500` for a missing chat in `ChatService` | _new_ | S | Velislav Karabelyov | Abdel Rahman Moustafa |
-| Don't keep a question without an answer when the LLM call fails | _new_ | S | Theo Scarton Lago | Velislav Karabelyov |
-| Limit how many earlier messages are sent to the LLM (TODO in `MessageService`) | _new_ | M | Theo Scarton Lago | Abdel Rahman Moustafa |
-| Backend tests for the chat and message endpoints | _new_ | M | Velislav Karabelyov | Abdel Rahman Moustafa |
+| Item | Issue | Size | Owner | Co-owner | Status |
+|---|---|---|---|---|---|
+| Rename a chat from the sidebar (the endpoint already exists) | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago | ✅ Done, PR #78 (08.12) and PR #83 (09.12) |
+| Sending a message without a chat creates a new chat automatically | #26 | S | Abdel Rahman Moustafa | Theo Scarton Lago | ✅ Done, PR #83 (09.12) |
+| Return `404` instead of `500` for a missing chat in `ChatService` | _new_ | S | Velislav Karabelyov | Abdel Rahman Moustafa | ❌ Not done. `GET`, `PUT` and `DELETE /api/chats/{id}` still return `500`. Moved to the next sprint |
+| Don't keep a question without an answer when the LLM call fails | _new_ | S | Theo Scarton Lago | Velislav Karabelyov | ❌ Not done. The question is saved before the LLM is called. Moved to the next sprint |
+| Limit how many earlier messages are sent to the LLM (TODO in `MessageService`) | _new_ | M | Theo Scarton Lago | Abdel Rahman Moustafa | ❌ Not done. The whole chat is still sent. Moved to the next sprint |
+| Backend tests for the chat and message endpoints | _new_ | M | Velislav Karabelyov | Abdel Rahman Moustafa | ✅ Done by Theo Scarton Lago, PR #60 (09.12) |
+
+**Not in the plan, but done in Sprint 2:**
+
+| Item | PR |
+|---|---|
+| A new chat gets a title automatically: the model writes a short title from the first question, or the question itself is used if that fails | #83 (09.12) |
+| Answers are shown as Markdown (bold, lists) | #83 (09.12) |
+| Citations `[Title, p.N, URL]` in answers are clickable links to the PDF | #83 (09.12) |
+| Only the messages and the sidebar's chat list scroll, not the whole page | #83 (09.12) |
+| Fixed the delete chat button | #77 (08.12) |
+| Short follow-up questions ("What about postgrads?") are searched together with the previous question, so they find the right MARP passages | #97 (15.12) |
 
 ## Verification
 
 **Automated (backend, run in the `backend-tests` container and in CI):**
-- Create, list, rename and delete chats through the controllers.
-- A missing chat returns `404`.
-- Messages are returned oldest first.
-- Deleting a chat also deletes its messages.
+- Create, list, get, rename and delete chats through the controller (`ChatControllerTest`).
+- Messages of a missing chat return `404` (`MessageControllerTest`).
+- Messages are returned oldest first, and only the chat's own messages (`MessageRepositoryTest`).
+- Deleting a chat also deletes its messages (`ChatRepositoryTest`).
+- A question and its answer are saved in a real database (`MessageIntegrationTest`).
+
+**Automated (end-to-end, Playwright, in CI):** creating a chat shows it in the sidebar, asking a question shows an answer, and deleting a chat removes it from the sidebar ([chat.spec.ts](../../frontend/e2e/chat.spec.ts)).
 
 **Manual:**
 1. Create a chat and ask two questions.

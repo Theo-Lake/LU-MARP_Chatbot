@@ -1,5 +1,3 @@
-// todo add functionality
-
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 type IconButtonType = 'button' | 'submit' | 'reset';
