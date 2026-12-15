@@ -21,7 +21,7 @@ jobs:
       # Formatting: fails if any file is not formatted
       - run: ruff format --check .
 
-  backend:
+  orchestrator:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -44,7 +44,7 @@ jobs:
       SPRING_DATASOURCE_PASSWORD: test
     defaults:
       run:
-        working-directory: backend
+        working-directory: orchestrator
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -54,7 +54,12 @@ jobs:
           cache: maven
       # Formatting: fails if any Java file is not formatted with google-java-format
       - run: ./mvnw spotless:check
+      # JaCoCo (pom.xml) writes the coverage report during the tests
       - run: ./mvnw test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-orchestrator
+          path: orchestrator/target/site/jacoco/jacoco.csv
 
   python-services:
     runs-on: ubuntu-latest
@@ -70,8 +75,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -r requirements.txt pytest
-      - run: python -m pytest
+      - run: pip install -r requirements.txt pytest pytest-cov
+      # Also measures which lines of the service's app/ folder the tests run
+      - run: python -m pytest --cov=app --cov-report=xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.service }}
+          path: ${{ matrix.service }}/coverage.xml
 
   frontend:
     runs-on: ubuntu-latest
@@ -88,6 +98,7 @@ jobs:
       - run: npm ci
       # Formatting: fails if any file in src/ is not formatted with Prettier
       - run: npm run format:check
+      - run: npm test -- --watch=false
       - run: npm run build
 
   docker-build:

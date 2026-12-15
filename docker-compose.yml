@@ -2,7 +2,7 @@
 # Docker Compose is used to ruan all parts of the application together,
 #
 # Currently the application consists of:
-#   - backend -> Spring Boot, runnig on port 8080
+#   - orchestrator -> Spring Boot, runnig on port 8080
 #   - frontend -> Angular served with Nginx, accessible on port 4200
 #   - document-service -> Python FastAPI, running on port 8001
 #
@@ -18,7 +18,7 @@
 #
 # 3. If the built is successful then you should be able to access everything:
 #     Frontend -> http://localhost:4200
-#     Backend -> http://localhost:8080
+#     Orchestrator -> http://localhost:8080
 #     Document Service -> http://localhost:8001/docs
 #
 # !!! IMPORTANT:
@@ -26,11 +26,11 @@
 #   docker compose down
 
 services:
-  backend-tests:
+  orchestrator-tests:
     build:
-      context: ./backend
+      context: ./orchestrator
       target: test
-    container_name: LU-MARP_CHATBOT-backend-tests
+    container_name: LU-MARP_CHATBOT-orchestrator-tests
     command: ["./mvnw", "test"]
     environment:
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://database:5432/chatbot}
@@ -40,21 +40,28 @@ services:
     networks:
       - chatbot-network
 
-  backend:
+  orchestrator:
     build:
-      context: ./backend
-    container_name: LU-MARP_CHATBOT-backend
+      context: ./orchestrator
+    container_name: LU-MARP_CHATBOT-orchestrator
     environment:
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://database:5432/chatbot}
       LLM_PROXY_URL: ${LLM_PROXY_URL:-http://llmproxy:8000}
       RETRIEVAL_SERVICE_URL: ${RETRIEVAL_SERVICE_URL:-http://retrieval-service:8003}
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:4200}
+      # Logs every request (including the health check) to the console, like the Python services do
+      SERVER_TOMCAT_ACCESSLOG_ENABLED: "true"
+      SERVER_TOMCAT_ACCESSLOG_DIRECTORY: /dev
+      SERVER_TOMCAT_ACCESSLOG_PREFIX: stdout
+      SERVER_TOMCAT_ACCESSLOG_SUFFIX: ""
+      SERVER_TOMCAT_ACCESSLOG_FILE_DATE_FORMAT: ""
+      SERVER_TOMCAT_ACCESSLOG_BUFFERED: "false"
     ports:
       - "8080:8080"
     depends_on:
       database:
         condition: service_healthy
-      backend-tests:
+      orchestrator-tests:
         condition: service_completed_successfully
       llmproxy:
         condition: service_healthy
@@ -77,7 +84,7 @@ services:
     ports:
       - "4200:80"
     depends_on:
-      backend:
+      orchestrator:
         condition: service_healthy
     # Nginx answers 200 when it is serving the Angular app.
     healthcheck:

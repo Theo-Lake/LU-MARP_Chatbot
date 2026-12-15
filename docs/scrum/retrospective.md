@@ -56,3 +56,62 @@ We built a lot more than Assessment 1 asked for, which was both our biggest stre
 - Everyone commits small changes regularly, so the work is spread over the whole sprint and across the team.
 - All PRs go into `dev`; only `dev` is merged into `main`.
 - No secrets in the repository; each person keeps their own `.env`.
+
+# Sprint 2 Retrospective
+
+**Team:** Theo Scarton Lago, Velislav Karabelyov, Abdel Rahman Moustafa
+**Sprint:** 12.11.2026 – 15.12.2026
+
+This sprint we followed most of what we said we would change after Sprint 1.
+The work was better organised and better shared, but it still started late.
+
+## What went well
+
+- **We finished what Assessment 2 requires.**
+  - A GitHub Actions CI pipeline with five jobs: lint, orchestrator, Python services, frontend and Docker build.
+  - 65 tests across the orchestrator, all six Python services and the frontend, including Playwright end-to-end tests. CI runs 64 of them on every pull request (see [testing.md](../testing.md)).
+  - A test catalogue of 15 MARP questions with expected PDF and page, checked by an accuracy test that needs at least 90 % correct citations (PR #102).
+  - Five events: `DocumentDiscovered`, `DocumentExtracted`, `DocumentChunked`, `ChunksEmbedded` and `ChunksIndexed`, with the event flow in `docs/events.md`.
+  - The embedding service was split into chunking, embedding and indexing services (PR #43).
+  - Linting and formatting checks for the whole project, run in CI (#54, PR #87).
+- **We built the Tier 2 feature.** The multi-model council asks two models and a judge model picks the better answer, in the orchestrator and LLM proxy (PRs #75, #94) and the frontend (PRs #78, #95).
+- **Answers and the chat got better.**
+  - A stricter prompt, a minimum search score, a clear "nothing found" answer and support for follow-up questions (PR #97).
+  - Chats can be renamed, answers are shown as Markdown, and citations open the PDF on the right page (PR #83).
+- **We finished the Sprint 1 leftovers and the planned fixes.**
+  - The logs PR #34 was merged, and issues #26 and #28 were closed.
+  - The Assessment 1 feedback was addressed (#68).
+  - PR #100 returns 404 for a missing chat, removes a question when the model fails to answer it, and limits how much chat history is sent to the model.
+- **Every piece of work had an issue.** 34 issues were created, and 32 of them had an assignee.
+- **The work was shared more evenly.** Commits by person were 58 (Theo), 29 (Velislav) and 19 (Abdel Rahman), compared with 33, 19 and 4 in Sprint 1.
+- **PRs went into `dev`.** 33 of 37 PRs targeted `dev`. The three that targeted `main` by mistake (#59, #72, #98) were closed and opened again against `dev`, and only `dev` was merged into `main` (#88).
+- **No one merged their own PR.** All 30 merged Sprint 2 PRs were merged by a different team member from the author.
+- **The API key is out of the repository.** `.env` is no longer tracked (PR #73), and CI creates it from a GitHub secret (PR #82).
+
+## What didn't go well
+
+- **The sprint started late.** The first week had no commits, issues or PRs. The first issues were created on 19.11, but there were no commits until 02.12, so almost three of the five weeks had no code. All 107 commits were made between 02.12 and 15.12.
+- **Some planned work wasn't done.**
+  - Projects, to connect chats together, was planned in the Sprint 1 retrospective but not started. It has no issue or branch.
+  - The document service still only reads the MARP page (`MARP_URL`); making the PDF and URL inputs dynamic is still a TODO.
+  - Four issues are still open: #89, #91, #92 and #93.
+- **The board still had no estimates.** We planned to estimate every issue, but none of the 27 items on the Sprint 2 board has an estimate, size or priority. 9 of the 34 Sprint 2 issues (#37, #44, #49, #51, #68, #69, #70, #89, #91) were never added to the board.
+- **CI came late and failed often.** The workflow was added on 05.12 and first ran on 07.12, nine days before the deadline. 16 of the 56 CI runs up to 15.12 failed.
+- **We found problems late, when we ran the whole system.** On 15.12 the chat failed for several reasons that our tests didn't catch:
+  - the OpenRouter API key in `.env` had a typo (an extra `s` at the start), so OpenRouter rejected every request
+  - after the key was fixed, the OpenRouter account had no credit left, so every paid model returned an error
+  - the embedding service was killed for using too much memory on a 2 GB Docker VM, so search stopped working
+  - `orchestrator-tests` downloads all Maven dependencies every time it starts, so a short network drop stopped the orchestrator and frontend from starting
+  - the orchestrator health check worked, but its requests didn't appear in the `docker compose` logs like the Python services' do, so it looked like it was missing (PR #103 logs them)
+- **Our error messages hid the real cause.** When the model call failed, the chat said the model "may be rate-limited". When search failed, it said "I couldn't find anything about this in the MARP regulations". In both cases the real error was only in the container logs.
+- **Branch protection couldn't be set up.** Issue #56 was closed, but GitHub only offers branch protection for private repositories on a paid plan.
+
+## What we would do differently
+
+- Start the sprint with a small, working piece of work in the first week, instead of after a long gap.
+- Add every issue to the board with an estimate when it is created.
+- Set up CI at the start of the sprint, so every change is tested from the beginning.
+- Run the full system with `docker compose up` regularly during the sprint, not only at the end.
+- Show a different message for each kind of failure (model error, search error, no matching passages), so problems are visible in the app.
+- Check external accounts and limits, like OpenRouter credit, before a demo.
+- Cache dependencies in the Docker images, so the stack starts without downloading everything again.

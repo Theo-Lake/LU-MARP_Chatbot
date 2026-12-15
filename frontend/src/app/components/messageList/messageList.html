@@ -5,42 +5,40 @@
 
   @if (messages.length > 0 || isLoading) {
     <div class="message-list">
-      @for (message of messages; track $index; let messageIndex = $index) {
-        @if (message.choices) {
-          <!-- AI Council: two answers side by side. The user picks one and the other is removed. -->
-          <div class="comparison" role="group" aria-label="Pick the better answer">
-            @for (choice of message.choices; track choiceIndex; let choiceIndex = $index) {
-              @if (choiceIndex > 0) {
-                <div class="comparison-divider" aria-hidden="true"></div>
-              }
-              <div class="comparison-answer">
-                <app-text-bubble [text]="choice.text" role="assistant" />
-                <p class="message-model">{{ modelLabel(choice.model) }}</p>
-                <button
-                  class="comparison-pick"
-                  type="button"
-                  (click)="pick(messageIndex, choiceIndex)"
-                >
-                  Use this answer
-                </button>
+      @for (message of messages; track message) {
+        <div class="message">
+          <app-text-bubble [text]="message.text" [role]="message.role" />
+          @if (message.role === 'assistant' && message.model) {
+            <p class="message-model">{{ modelLabel(message.model) }}</p>
+          }
+          @if (message.notice) {
+            <p class="message-notice" role="status">{{ message.notice }}</p>
+          }
+          @if (message.otherAnswer; as other) {
+            <!-- AI Council: the answer the judge did not pick. -->
+            <details>
+              <summary class="other-answer-toggle">Show second response</summary>
+              <div class="message">
+                <app-text-bubble [text]="other.text" role="assistant" />
+                <p class="message-model">{{ modelLabel(other.model) }}</p>
               </div>
-            }
-          </div>
-        } @else {
-          <div class="message">
-            <app-text-bubble [text]="message.text" [role]="message.role" />
-            @if (message.role === 'assistant' && message.model) {
-              <p class="message-model">{{ modelLabel(message.model) }}</p>
-            }
-            @if (message.notice) {
-              <p class="message-notice" role="status">{{ message.notice }}</p>
-            }
-          </div>
-        }
+            </details>
+          }
+        </div>
       }
 
-      @if (loadingModels.length > 1) {
-        <!-- AI Council: one thinking bubble per model, side by side like the answers. -->
+      @if (judging) {
+        <!-- AI Council: both models have answered, and the judge is picking one. -->
+        <div class="message">
+          <div class="typing-indicator" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <p class="message-model">Judge model {{ judgeLabel }} is deciding...</p>
+        </div>
+      } @else if (loadingModels.length > 1) {
+        <!-- AI Council: one thinking bubble per model, side by side. -->
         <div class="comparison" aria-label="The models are answering">
           @for (model of loadingModels; track model; let i = $index) {
             @if (i > 0) {
@@ -52,18 +50,19 @@
                 <span></span>
                 <span></span>
               </div>
-              <p class="message-model">{{ modelLabel(model) }}</p>
+              <p class="message-model">{{ modelLabel(model) }} is thinking...</p>
             </div>
           }
         </div>
       } @else if (loadingModels.length === 1) {
+        <!-- A normal question: one model is answering. -->
         <div class="message" aria-label="The assistant is answering">
           <div class="typing-indicator" aria-hidden="true">
             <span></span>
             <span></span>
             <span></span>
           </div>
-          <p class="message-model">{{ modelLabel(loadingModels[0]) }}</p>
+          <p class="message-model">{{ modelLabel(loadingModels[0]) }} is thinking...</p>
         </div>
       }
     </div>

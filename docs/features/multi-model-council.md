@@ -1,27 +1,31 @@
-# Tier 2 feature: AI Council (compare two models)
+# Tier 2 feature: AI Council (two models and a judge)
 
-> Status: implemented (backend, llm-proxy and frontend).
-> This replaces the earlier design, where a judge model picked the best answer. Now the **user** is the judge.
+> Status: implemented (orchestrator, llm-proxy and frontend).
+> This replaces the earlier design, where the user picked the better answer. Now a **judge model** picks it.
 
 ## What
 
-The user picks **two** models. Both answer the same question, and the chat shows the two answers side by side with a line between them.
-The user clicks **"Use this answer"** under the better one. The chat then keeps only that answer, and the other one is dropped.
+The user picks **two** models. Both answer the same question, and a third model, the **judge**, picks the better answer.
+The chat shows the judge's choice. The other answer is kept in a **"Show second response"** dropdown under it.
 
-**Why we chose it:** free models often give different or wrong answers. Seeing two answers side by side lets the student pick the one that is clearer and better supported by the cited documents. It also shows how different models compare.
+**Why we chose it:** small models often give different or wrong answers. The judge looks for the answer that is supported by the MARP passages and cites them, so the student gets one clear answer and can still compare it with the other one.
 
 ### User stories
 
-**1. As a student, I want to see two models' answers side by side, so that I can compare them.**
-- With the AI Council selected and two models ticked, each question gets two answers, shown in two columns.
-- Each answer shows the name of the model that wrote it.
+**1. As a student, I want the better of two answers picked for me, so that I don't have to compare them myself.**
+- With the AI Council selected and two models ticked, each question is answered by both models.
+- Only the judge's choice is shown as the answer, with the name of the model that wrote it.
 
-**2. As a student, I want to keep only the better answer, so that my chat stays clean.**
-- Clicking "Use this answer" keeps that answer as a normal message, also after a reload. The other answer is not saved.
-- Until one is picked, a new question can't be sent. The text box keeps what was typed.
+**2. As a student, I want to see the other answer too, so that I can check the judge's choice.**
+- "Show second response" opens the other answer, with its model name below it.
+- Both answers are still there after a reload.
 
-**3. As a student, I want to still get an answer when one model is down.**
-- If only one of the two models answers, that answer is saved and shown as a normal answer, with nothing to pick.
+**3. As a student, I want to see what is happening while I wait.**
+- Each model shows "is thinking...", then the chat shows "Judge model Mistral Nemo is deciding...".
+- A new question can't be sent until the answer arrives. The text box keeps what was typed.
+
+**4. As a student, I want to still get an answer when one model is down.**
+- If only one of the two models answers, that answer is shown with a note saying which model failed. There is no dropdown.
 - If both fail, the chat shows an error message.
 
 ## Where it fits
@@ -29,24 +33,31 @@ The user clicks **"Use this answer"** under the better one. The chat then keeps 
 ```mermaid
 flowchart LR
     FE[frontend]:::changed
-    BE[backend<br/>MessageService]:::changed
+    BE[orchestrator<br/>MessageService]:::changed
     RS[retrieval-service]
     LP[llm-proxy<br/>/llm/council]:::changed
     OR[(OpenRouter)]
 
     FE -->|"POST messages/council"| BE
-    FE -->|"POST messages/council/choose"| BE
     BE -->|HTTP /search| RS
     BE -->|"POST /llm/council"| LP
-    LP -->|both models at the same time| OR
+    LP -->|"1. both models at the same time"| OR
+    LP -->|"2. judge model"| OR
 
     classDef changed fill:#ffe9a8,stroke:#b58900
 ```
 
-- **frontend:** the model menu has "AI Council" with **exactly 2** models ticked. It shows the two answers side by side and lets the user pick one.
-- **backend:** `/council` builds the prompt as for a normal question and asks the llm-proxy for both answers. `/council/choose` saves the picked answer.
-- **llm-proxy:** `/llm/council` calls the models at the same time (`asyncio.gather`), so it takes about as long as one answer. A model that fails is skipped.
+- **frontend:** the model menu has "AI Council" with **exactly 2** models ticked. It shows the judge's choice, with the other answer in a dropdown.
+- **orchestrator:** `/council` builds the prompt as for a normal question, asks the llm-proxy for the answers, and saves both.
+- **llm-proxy:** `/llm/council` calls the two models at the same time (`asyncio.gather`), then asks the judge for the better answer and puts it first. A model that fails is skipped.
 - **retrieval, embedding, document services:** no change.
+
+### The judge
+
+- The judge is `mistralai/mistral-nemo`, set as `JUDGE_MODEL` in `llm-proxy/app/config.py`. It is not one of the answering models, so it never judges its own answer.
+- It gets the question, the MARP passages and both answers, and replies with only `A` or `B`.
+- If the judge fails, the first answer is used.
+- If only one model answered, the judge is not called.
 
 ## Interfaces
 
@@ -55,58 +66,58 @@ flowchart LR
 ```json
 {
   "content": "How long do I have to appeal after my exam?",
-  "models": ["deepseek/deepseek-v4.1-flash-1017", "openai/gpt-oss-120b"]
+  "models": ["meta-llama/llama-3.1-8b-instruct", "google/gemma-3-12b-it"]
 }
 ```
 
-- Saves the **question** only. The answers are not saved yet.
-- Returns `200` with the answers, one per model that answered:
+Saves the question and the answers, and returns them with `201`: first the question, then the judge's choice, then the other answer.
 
 ```json
 [
-  { "model": "deepseek/deepseek-v4.1-flash-1017", "content": "You have 15 days ... [Academic Appeals, p.3, ...]" },
-  { "model": "openai/gpt-oss-120b", "content": "Appeals must be made within 15 calendar days ... [Academic Appeals, p.3, ...]" }
+  { "id": 1, "role": "user", "content": "How long do I have to appeal after my exam?", "model": null, "createdAt": "2026-12-12T15:00:00", "judgesChoice": null },
+  { "id": 2, "role": "assistant", "content": "Appeals must be made within 15 days ...", "model": "google/gemma-3-12b-it", "createdAt": "2026-12-12T15:00:08", "judgesChoice": true },
+  { "id": 3, "role": "assistant", "content": "You have 15 days ...", "model": "meta-llama/llama-3.1-8b-instruct", "createdAt": "2026-12-12T15:00:08", "judgesChoice": false }
 ]
 ```
 
+- If only one model answered, there is no third message.
 - `400` if `models` is empty or has more than 2 models. `404` if the chat doesn't exist.
-- If both models fail, the llm-proxy returns `502` and the backend fails the request.
+- If both models fail, the llm-proxy returns `502`. The orchestrator deletes the question again and returns `502` too, so the chat doesn't keep a question without an answer.
 
-### Picking: `POST /api/chats/{chatId}/messages/council/choose`
+### Loading a chat: `GET /api/chats/{chatId}/messages`
 
-```json
-{ "content": "You have 15 days ... [Academic Appeals, p.3, ...]", "model": "deepseek/deepseek-v4.1-flash-1017" }
-```
-
-Saves the picked answer as an `assistant` message with its model, and returns it with `201`.
-The frontend also calls this by itself when only one model answered.
-
-### Loading a chat: `GET /api/chats/{chatId}/messages` (no change)
-
-Only the question and the picked answer are saved, so a chat loads like any other chat.
-
-### Note: reloading before picking
-
-The answers live only in the page until one is picked. If the page is reloaded (or another chat is opened) before picking, the two answers are gone and the chat shows the question with no answer.
-Keeping them would need the backend to save both answers and delete the other one after the pick.
+Returns both council answers as separate messages. The frontend uses `judgesChoice` to put the other answer in the dropdown of the judge's choice.
 
 ### Data model
 
-No change. `messages.model` already stores which model wrote an answer.
+`messages` has a new column, `judgesChoice`:
+
+| Value | Meaning |
+|---|---|
+| `true` | The judge's choice, or the only answer if one model failed |
+| `false` | The other answer. It is not sent to the models as chat history |
+| `null` | Not a council answer |
+
+### Known limits
+
+- **The "is deciding..." message is an estimate.** The orchestrator sends one reply when everything is done, so the frontend can't see when the judge starts. It shows the message for 2 seconds after the reply has arrived (`JUDGING_MESSAGE_MS` in `chatpage.ts`).
+- **The judge's name is written in two places.** The orchestrator doesn't send it, so `JUDGE_LABEL` in `modelSelector.ts` must be updated when `JUDGE_MODEL` changes.
 
 ## Plan
 
 | Item | Owner |
 |---|---|
-| llm-proxy: `POST /llm/council` | Theo Scarton Lago |
-| Backend: `/council` and `/council/choose` | Theo Scarton Lago |
-| Frontend: service calls (`askCouncil`, `chooseCouncilAnswer`) | Theo Scarton Lago |
-| Frontend: pick 2 models, side-by-side answers, pick one | Abdel Rahman Moustafa |
+| llm-proxy: `POST /llm/council` and the judge | Theo Scarton Lago |
+| Orchestrator: `/council`, saving both answers with `judgesChoice` | Theo Scarton Lago |
+| Frontend: pick 2 models, thinking and judging messages, second response dropdown | Abdel Rahman Moustafa |
 
 ## Verification
 
-**Manual (browser, real backend):**
+**Automated:** `MessageControllerTest` checks that `/council` returns `201` with the judge's choice before the other answer.
+
+**Manual (browser, real orchestrator):**
 - Select AI Council: two models are ticked by default, and a third can't be ticked until one is unticked.
-- Ask a question: both answers appear side by side, each with its model name. A new question can't be sent yet.
-- Click "Use this answer": the other answer disappears. After a reload, the picked answer is still there.
-- When one of the two models fails (for example GeXing, which is no longer on OpenRouter), the other model's answer is shown and saved as a normal answer.
+- Ask a question: both models show "is thinking...", then the judge "is deciding...". A new question can't be sent yet.
+- One answer appears with its model name. "Show second response" opens the other one.
+- Reload and reopen the chat: the answer and the dropdown are still there.
+- When one of the two models fails, the other model's answer is shown with a note and no dropdown.
