@@ -53,9 +53,10 @@ public class MessageService {
       guess what the regulations "usually" say.
       2. Never invent or change numbers, percentages, deadlines, dates, regulation numbers or \
       names. Quote them exactly as they appear in the passages.
-      3. After every fact, cite the number of the passage it comes from in square brackets, \
-      for example [2]. Use only the passage numbers below. Do not write titles, page numbers \
-      or links as citations.
+      3. End every sentence that states a fact with the number of its passage in square \
+      brackets, for example: "The fee is 20 pounds [2]." Use only the passage numbers below. \
+      Do not write titles, page numbers or links as citations, and do not write "According to \
+      Passage". Do this even if earlier answers in this chat have no numbers.
       4. If the passages answer only part of the question, answer that part and say clearly \
       which part is not covered in MARP.
       5. If the passages do not answer the question, reply only: "I could not find this in \
@@ -74,15 +75,22 @@ public class MessageService {
 
       """;
 
-  // A citation written by the LLM: [2], [1, 3], [1 and 3], [Passage 2] or [2, MD 3.1]. Anything
-  // after the passage numbers, such as a regulation number, is ignored.
+  // A citation written by the LLM: [2], [1, 3], [1 and 3], [Passage 2] or [2, MD 3.1], also
+  // with "Passage" in front, or Passage 2 without brackets. Anything after the passage numbers,
+  // such as a regulation number, is ignored.
   private static final Pattern PASSAGE_NUMBERS =
       Pattern.compile(
-          "\\[(?:passages?\\s*)?(\\d+(?:\\s*(?:,|;|&|and)\\s*\\d+)*)(?:\\s*[,;][^\\[\\]]*)?]",
+          "(?:\\bpassages?\\s+)?"
+              + "\\[(?:passages?\\s*)?(\\d+(?:\\s*(?:,|;|&|and)\\s*\\d+)*)(?:\\s*[,;][^\\[\\]]*)?]"
+              + "|\\bpassages?\\s+(\\d+(?:\\s*(?:&|and)\\s*\\d+)*)\\b",
           Pattern.CASE_INSENSITIVE);
 
   // A full citation, as added by addCitations.
-  private static final String FULL_CITATION = "\\[[^\\[\\]]+, p\\.\\d+, https?://[^\\s\\]]+]";
+  private static final String FULL_CITATION = "\\[([^\\[\\]]+), p\\.\\d+, https?://[^\\s\\]]+]";
+
+  // A full citation that is part of the sentence: "According to [Title, p.N, URL], ...".
+  private static final String CITATION_IN_SENTENCE =
+      "(?i)\\b(?:(according to |in |from |see )(?:passages? )?|passages? )" + FULL_CITATION;
 
   // The messages for the LLM, and the passages in them: passage [1] is the first source.
   private record Prompt(List<ProxyMessage> messages, List<SearchResult> sources) {}
@@ -314,7 +322,7 @@ public class MessageService {
         .replaceAll(match -> {
           String citations =
               Pattern.compile("\\d+")
-                  .matcher(match.group(1))
+                  .matcher(match.group(1) != null ? match.group(1) : match.group(2))
                   .results()
                   .map(number -> number.group())
                   .filter(number -> number.length() <= 3)
@@ -325,6 +333,13 @@ public class MessageService {
                   .collect(Collectors.joining(" "));
           return Matcher.quoteReplacement(citations);
         });
+  }
+
+  // Old citations are left out of the history, so the LLM does not copy them instead of using
+  // numbers. If the citation is part of the sentence, its title stays. Otherwise the LLM would see,
+  // and copy, sentences like "According to Passage , students ...".
+  private String removeCitations(String answer) {
+    return answer.replaceAll(CITATION_IN_SENTENCE, "$1$2").replaceAll(FULL_CITATION, "");
   }
 
   private String citation(SearchResult source) {
@@ -392,11 +407,8 @@ public class MessageService {
     for (Message m : sent) {
       ProxyMessage pm = new ProxyMessage();
       pm.setRole(m.getRole());
-      // Old citations are left out, so the LLM does not copy them instead of using numbers.
       pm.setContent(
-          m.getRole() == MessageRole.assistant
-              ? m.getContent().replaceAll(FULL_CITATION, "")
-              : m.getContent());
+          m.getRole() == MessageRole.assistant ? removeCitations(m.getContent()) : m.getContent());
       proxyMessages.add(pm);
     }
 
