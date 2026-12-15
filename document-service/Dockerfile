@@ -8,10 +8,10 @@
 #   - passing the extracted data further into the RAG pipeline
 #
 #
-# Unlike the Java backend, this Dockerfile does NOT need separate BUILD and PROD stages.
+# Unlike the Java orchestrator, this Dockerfile does NOT need separate BUILD and PROD stages.
 #
 #
-# The Java backend needs to compile the Java source code into an app.jar.
+# The Java orchestrator needs to compile the Java source code into an app.jar.
 # Python does not require this build step.
 #
 # In order for the Document Service to run it requires:

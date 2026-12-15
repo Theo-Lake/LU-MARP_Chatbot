@@ -21,7 +21,7 @@ jobs:
       # Formatting: fails if any file is not formatted
       - run: ruff format --check .
 
-  backend:
+  orchestrator:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -44,7 +44,7 @@ jobs:
       SPRING_DATASOURCE_PASSWORD: test
     defaults:
       run:
-        working-directory: backend
+        working-directory: orchestrator
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -58,8 +58,8 @@ jobs:
       - run: ./mvnw test
       - uses: actions/upload-artifact@v4
         with:
-          name: coverage-backend
-          path: backend/target/site/jacoco/jacoco.csv
+          name: coverage-orchestrator
+          path: orchestrator/target/site/jacoco/jacoco.csv
 
   python-services:
     runs-on: ubuntu-latest

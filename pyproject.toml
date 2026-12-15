@@ -8,7 +8,7 @@
 line-length = 100
 target-version = "py311"
 # Only the Python services are checked.
-extend-exclude = ["frontend", "backend"]
+extend-exclude = ["frontend", "orchestrator"]
 
 [tool.ruff.lint]
 # E/W = pycodestyle (PEP 8), F = pyflakes (unused imports, undefined names), I = import sorting
