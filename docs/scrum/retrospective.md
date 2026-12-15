@@ -93,7 +93,6 @@ The work was better organised and better shared, but it still started late.
   - The document service still only reads the MARP page (`MARP_URL`); making the PDF and URL inputs dynamic is still a TODO.
   - Four issues are still open: #89, #91, #92 and #93.
 - **The board still had no estimates.** We planned to estimate every issue, but none of the 27 items on the Sprint 2 board has an estimate, size or priority. 9 of the 34 Sprint 2 issues (#37, #44, #49, #51, #68, #69, #70, #89, #91) were never added to the board.
-- **Few PRs had an actual review.** Only 10 of the 28 merged PRs have an approving review on GitHub; the other 18 were merged without one.
 - **CI came late and failed often.** The workflow was added on 05.12 and first ran on 07.12, nine days before the deadline. 16 of the 50 CI runs since then failed.
 - **We found problems late, when we ran the whole system.** On 15.12 the chat failed for several reasons that our tests didn't catch:
   - the OpenRouter API key in `.env` had a typo (an extra `s` at the start), so OpenRouter rejected every request
@@ -108,7 +107,6 @@ The work was better organised and better shared, but it still started late.
 
 - Start the sprint with a small, working piece of work in the first week, instead of after a long gap.
 - Add every issue to the board with an estimate when it is created.
-- Approve every PR on GitHub before merging it.
 - Set up CI at the start of the sprint, so every change is tested from the beginning.
 - Run the full system with `docker compose up` regularly during the sprint, not only at the end.
 - Show a different message for each kind of failure (model error, search error, no matching passages), so problems are visible in the app.
