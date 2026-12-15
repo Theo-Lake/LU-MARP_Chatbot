@@ -56,3 +56,51 @@ We built a lot more than Assessment 1 asked for, which was both our biggest stre
 - Everyone commits small changes regularly, so the work is spread over the whole sprint and across the team.
 - All PRs go into `dev`; only `dev` is merged into `main`.
 - No secrets in the repository; each person keeps their own `.env`.
+
+# Sprint 2 Retrospective
+
+**Team:** Theo Scarton Lago, Velislav Karabelyov, Abdel Rahman Moustafa
+**Sprint:** 12.11.2026 – 16.12.2026
+
+This sprint we followed most of what we said we would change after Sprint 1.
+The work was better organised and better shared, but it still started late.
+
+## What went well
+
+- **We finished what Assessment 2 requires.**
+  - A GitHub Actions CI pipeline with five jobs: lint, backend, Python services, frontend and Docker build.
+  - Tests for the backend, all six Python services and the frontend, plus Playwright end-to-end tests. This is more than the 10–15 tests required.
+  - A test catalogue of MARP questions with expected PDF and page, checked by an accuracy test that needs at least 90 % correct citations (PR #102).
+  - Five events: `DocumentDiscovered`, `DocumentExtracted`, `DocumentChunked`, `ChunksEmbedded` and `ChunksIndexed`, with the event flow in `docs/events.md`.
+  - The embedding service was split into chunking, embedding and indexing services (PR #43).
+- **We built the Tier 2 feature.** The multi-model council asks two models and a judge model picks the better answer, in the backend (PRs #75, #94) and the frontend (PRs #78, #95).
+- **Every piece of work had an issue.** 34 issues were created, and 32 of them had an assignee.
+- **The work was shared more evenly.** Commits by person were 56 (Theo), 26 (Velislav) and 19 (Abdel Rahman), compared with 33, 19 and 4 in Sprint 1.
+- **PRs went into `dev`.** 29 of 33 PRs targeted `dev`. The three that targeted `main` by mistake (#59, #72, #98) were closed and opened again against `dev`, and only `dev` was merged into `main` (#88).
+- **The API key is out of the repository.** `.env` is no longer tracked (PR #73), and CI creates it from a GitHub secret (PR #82).
+
+## What didn't go well
+
+- **The sprint started late.** There were no commits from 12.11 to 01.12, so almost three of the five weeks had no code. All 102 commits were made between 02.12 and 15.12.
+- **Some planned work wasn't done.**
+  - Projects, to connect chats together, was planned in the Sprint 1 retrospective but not started. It has no issue or branch.
+  - The document service still only reads the MARP page (`MARP_URL`); making the PDF and URL inputs dynamic is still a TODO.
+  - Four issues are still open: #89, #91, #92 and #93.
+- **The board still had no estimates.** We planned to estimate every issue, but none of the 27 items on the Sprint 2 board has an estimate, size or priority. 9 of the 34 Sprint 2 issues (#37, #44, #49, #51, #68, #69, #70, #89, #91) were never added to the board.
+- **We found problems late, when we ran the whole system.** On 15.12 the chat failed for several reasons that our tests didn't catch:
+  - the OpenRouter API key in `.env` had a typo (an extra `s` at the start), so OpenRouter rejected every request
+  - after the key was fixed, the OpenRouter account had no credit left, so every paid model returned an error
+  - the embedding service was killed for using too much memory on a 2 GB Docker VM, so search stopped working
+  - `backend-tests` downloads all Maven dependencies every time it starts, so a short network drop stopped the backend and frontend from starting
+  - the backend health check worked, but its requests didn't appear in the `docker compose` logs like the Python services' do, so it looked like it was missing (PR #103 logs them)
+- **Our error messages hid the real cause.** When the model call failed, the chat said the model "may be rate-limited". When search failed, it said "I couldn't find anything about this in the MARP regulations". In both cases the real error was only in the container logs.
+- **Branch protection couldn't be set up.** Issue #56 was closed, but GitHub only offers branch protection for private repositories on a paid plan.
+
+## What we would do differently
+
+- Start the sprint with a small, working piece of work in the first week, instead of after a long gap.
+- Add every issue to the board with an estimate when it is created.
+- Run the full system with `docker compose up` regularly during the sprint, not only at the end.
+- Show a different message for each kind of failure (model error, search error, no matching passages), so problems are visible in the app.
+- Check external accounts and limits, like OpenRouter credit, before a demo.
+- Cache dependencies in the Docker images, so the stack starts without downloading everything again.
