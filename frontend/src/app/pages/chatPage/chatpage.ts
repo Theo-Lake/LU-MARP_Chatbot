@@ -20,6 +20,9 @@ import { MessageResponse } from '../../models/message/messageResponse';
 
 const JUDGING_MESSAGE_MS = 2000;
 
+// Must match MessageService.NO_CONTEXT_MODEL in the backend.
+const NO_CONTEXT_MODEL = 'MARP Assistant';
+
 @Component({
   selector: 'app-chat-page',
   imports: [Button, ChatInput, FormsModule, IconButton, MessageList, ModelSelector, PastConvo],
@@ -246,7 +249,7 @@ export class Chatpage implements OnInit {
         }
 
         // Only one model answered, so there was nothing to judge: say which one failed.
-        if (answer) {
+        if (answer && answer.model !== NO_CONTEXT_MODEL) {
           const failed = asked
             .filter((m) => m !== answer.model)
             .map(modelLabel)

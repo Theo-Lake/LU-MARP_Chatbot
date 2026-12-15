@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -30,10 +31,56 @@ public class MessageService {
 
   private static final Logger log = LoggerFactory.getLogger(MessageService.class);
 
+  // Shown when retrieval finds no MARP passages (or is down). No LLM is called in that case,
+  public static final String NO_CONTEXT_REPLY =
+      "I couldn't find anything about this in the MARP regulations. "
+          + "Try rephrasing your question or using more specific terms.";
+
+  public static final String NO_CONTEXT_MODEL = "MARP Assistant";
+
+  // Rules for the LLM. The MARP passages are appended after them in buildPrompt.
+  // The citation form [Title, p.N, URL] must stay as it is: the frontend turns it into a link.
+  private static final String SYSTEM_PROMPT =
+      """
+      You are the MARP Assistant for Lancaster University. You answer questions about the \
+      Manual of Academic Regulations and Procedures (MARP) using ONLY the passages below.
+
+      Rules:
+      1. Use only facts stated in the passages. Do not use your own knowledge, and do not \
+      guess what the regulations "usually" say.
+      2. Never invent or change numbers, percentages, deadlines, dates, regulation numbers or \
+      names. Quote them exactly as they appear in the passages.
+      3. Cite every fact with its passage, in the form [Title, p.N, URL], copied exactly from \
+      the passage header.
+      4. If the passages answer only part of the question, answer that part and say clearly \
+      which part is not covered in MARP.
+      5. If the passages do not answer the question, reply only: "I could not find this in \
+      MARP." Do not try to answer it anyway.
+      6. If the question is not about Lancaster University's academic regulations (for \
+      example general knowledge, campus facilities or coding help), politely say you can \
+      only help with MARP.
+      7. Passages may come from different regulations (for example undergraduate, \
+      postgraduate or medical degree) or different years. If they differ, say which \
+      regulation each rule comes from, and do not mix them. If it matters and the user has \
+      not said which applies to them, ask.
+      8. Earlier assistant messages in this chat may be wrong. Trust only the passages below.
+      9. Be concise and clear. Use short paragraphs or bullet points.
+
+      MARP passages:
+
+      """;
+
+  // Questions this short ("what about postgrads?") are treated as follow-ups: the previous
+  // question is searched with them, because on their own they match the wrong MARP passages.
+  private static final int FOLLOW_UP_MAX_WORDS = 6;
+
   private final MessageRepository messageRepository;
   private final ChatRepository chatRepository;
   private final LLmProxyClient llmProxyClient;
   private final RetrievalClient retrievalClient;
+
+  @Value("${app.retrieval-min-score:0.25}")
+  private double minScore;
 
   public MessageService(
       MessageRepository messageRepository,
@@ -72,6 +119,17 @@ public class MessageService {
 
     List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
 
+    // No MARP passages found: reply with the hardcoded message and do not call the LLM.
+    if (proxyMessages == null) {
+      Message messageAssistant =
+          messageRepository.save(
+              new Message(NO_CONTEXT_REPLY, chat, MessageRole.assistant, NO_CONTEXT_MODEL));
+      if (isFirstMessage) {
+        setTitle(chat, request.getContent());
+      }
+      return List.of(new MessageResponse(messageUser), new MessageResponse(messageAssistant));
+    }
+
     CreateLLMproxyRequest proxyRequest = new CreateLLMproxyRequest();
     proxyRequest.setMessages(proxyMessages);
     proxyRequest.setModel(request.getModel());
@@ -107,8 +165,22 @@ public class MessageService {
     Message messageUser =
         messageRepository.save(new Message(request.getContent(), chat, MessageRole.user, null));
 
+    List<ProxyMessage> proxyMessages = buildPrompt(chatId, request.getContent());
+
+    // No MARP passages found: save one hardcoded answer and do not call the LLMs.
+    if (proxyMessages == null) {
+      if (isFirstMessage) {
+        setTitle(chat, request.getContent());
+      }
+      Message noContext =
+          new Message(NO_CONTEXT_REPLY, chat, MessageRole.assistant, NO_CONTEXT_MODEL);
+      noContext.setJudgesChoice(true);
+      noContext = messageRepository.save(noContext);
+      return List.of(new MessageResponse(messageUser), new MessageResponse(noContext));
+    }
+
     CreateCouncilRequest councilRequest = new CreateCouncilRequest();
-    councilRequest.setMessages(buildPrompt(chatId, request.getContent()));
+    councilRequest.setMessages(proxyMessages);
     councilRequest.setModels(models);
     List<LLMproxyResponse> answers = llmProxyClient.generateCouncil(councilRequest);
 
@@ -167,6 +239,10 @@ public class MessageService {
     if (title == null || title.isBlank()) {
       title = question;
     }
+    setTitle(chat, title);
+  }
+
+  private void setTitle(Chat chat, String title) {
     title = title.replace("\"", "").trim();
     if (title.length() > 50) {
       title = title.substring(0, 50).trim();
@@ -180,43 +256,58 @@ public class MessageService {
   // Shared by createMessage and askCouncil: retrieval + system prompt + chat history.
   private List<ProxyMessage> buildPrompt(Long chatId, String question) {
 
+    List<Message> history = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId);
+    String searchQuery = searchQuery(question, history);
+
     List<SearchResult> results;
     try {
-      SearchResponse searchResponse = retrievalClient.search(new CreateSearchRequest(question, 5));
+      SearchResponse searchResponse =
+          retrievalClient.search(new CreateSearchRequest(searchQuery, 5));
       results = searchResponse.getResults();
     } catch (RestClientException e) {
-      log.warn("Retrieval failed, answering without MARP context: {}", e.getMessage());
+      log.warn("Retrieval failed, replying without calling the LLM: {}", e.getMessage());
       results = List.of();
     }
 
-    List<Message> history = messageRepository.findByChatIdOrderByCreatedAtAsc(chatId);
+    // Drop the weak Qdrant packets, which are under the minimim score 0.25
+    if (results != null) {
+      int retrieved = results.size();
+      results = results.stream().filter(r -> r.getScore() >= minScore).toList();
+      log.info(
+          "Chat {}: {} of {} chunks scored at least {}",
+          chatId,
+          results.size(),
+          retrieved,
+          minScore);
+    }
+
+    if (results == null || results.isEmpty()) {
+      log.info("Chat {}: no relevant MARP chunks, skipping the LLM", chatId);
+      return null;
+    }
+
     List<ProxyMessage> proxyMessages = new ArrayList<>();
 
-    if (results != null && !results.isEmpty()) {
-      StringBuilder context = new StringBuilder();
-      for (SearchResult r : results) {
-        context
-            .append("[")
-            .append(r.getTitle())
-            .append(", p.")
-            .append(r.getPageNumber())
-            .append(", ")
-            .append(r.getUrl())
-            .append("] ")
-            .append(r.getText())
-            .append("\n\n");
+    StringBuilder context = new StringBuilder();
+    for (SearchResult r : results) {
+      context
+          .append("[")
+          .append(r.getTitle())
+          .append(", p.")
+          .append(r.getPageNumber())
+          .append(", ")
+          .append(r.getUrl())
+          .append("]");
+      if (r.getPublished() != null && !r.getPublished().isBlank()) {
+        context.append(" (published ").append(r.getPublished()).append(")");
       }
-
-      // TODO make this dynamic in the future
-      ProxyMessage systemMessage = new ProxyMessage();
-      systemMessage.setRole(MessageRole.system);
-      systemMessage.setContent(
-          "Answer the question using only the MARP passages below. "
-              + "Cite the title, page number and link for each fact, in the form [Title, p.N, URL]. "
-              + "If the answer is not in the passages, say you could not find it in MARP.\n\n"
-              + context);
-      proxyMessages.add(systemMessage);
+      context.append("\n").append(r.getText()).append("\n\n");
     }
+
+    ProxyMessage systemMessage = new ProxyMessage();
+    systemMessage.setRole(MessageRole.system);
+    systemMessage.setContent(SYSTEM_PROMPT + context);
+    proxyMessages.add(systemMessage);
 
     // Making the proxyMessage list from the message model (message model has
     // additional variables that aren't neede
@@ -234,7 +325,29 @@ public class MessageService {
     // instead of just creating a new data type and adding a new data structure,
     // cost is time and space complexity. Of course in this s
 
-    log.info("Chat {}: {} chunks retrieved", chatId, results == null ? 0 : results.size());
+    log.info("Chat {}: {} chunks retrieved", chatId, results.size());
     return proxyMessages;
+  }
+
+  private String searchQuery(String question, List<Message> history) {
+    if (question.trim().split("\\s+").length > FOLLOW_UP_MAX_WORDS) {
+      return question;
+    }
+
+    boolean skippedCurrent = false;
+    for (int i = history.size() - 1; i >= 0; i--) {
+      Message m = history.get(i);
+      if (m.getRole() != MessageRole.user) {
+        continue;
+      }
+      if (!skippedCurrent && m.getContent().equals(question)) {
+        skippedCurrent = true;
+        continue;
+      }
+      String query = m.getContent() + " " + question;
+      log.info("Follow-up question, searching for: {}", query);
+      return query;
+    }
+    return question;
   }
 }

@@ -41,6 +41,7 @@ public final class TestData {
     result.setPageNumber(page);
     result.setUrl(url);
     result.setText(text);
+    result.setScore(0.6);
     return result;
   }
 
