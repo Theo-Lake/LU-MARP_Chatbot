@@ -63,7 +63,7 @@ The orchestrator ([MessageService.java](../orchestrator/src/main/java/com/exampl
 1. saves the question as a `user` message,
 2. asks the retrieval service for the 10 closest chunks (`POST /search`, `k = 10`).
    A short follow-up question (6 words or fewer, e.g. "What about postgrads?") is searched together with the previous question,
-3. drops chunks with a score below `0.25` (`RETRIEVAL_MIN_SCORE`),
+3. drops chunks with a score below `0.57` (`RETRIEVAL_MIN_SCORE`),
 4. if **no chunk is left**, or retrieval failed, it does **not** call the LLM. It saves and returns a fixed answer instead:
    "I couldn't find anything about this in the MARP regulations. Try rephrasing your question or using more specific terms.", with `model` set to `MARP Assistant`,
 5. otherwise it builds a system prompt with the MARP rules and the chunks, numbered `[1]`, `[2]` and so on,
@@ -124,7 +124,7 @@ Turns the query into a vector (via the embedding service) and returns the closes
 
 `score` is cosine similarity (higher is closer) and `published` is the PDF's modification date or `null`.
 The retrieval service has no minimum score, so you always get `k` results, even if none are relevant.
-The orchestrator filters out results below `0.25` itself (see step 3 above).
+The orchestrator filters out results below `0.57` itself (see step 3 above).
 
 Errors: `422` for an empty query or `k` outside 1–20; `503` `{"detail": "Search is not available"}` if the embedding service or Qdrant is down.
 
