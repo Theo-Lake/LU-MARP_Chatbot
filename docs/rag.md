@@ -8,7 +8,7 @@ flowchart TD
     F -- yes --> P[Add the previous question to the search]
     F -- no --> S
     P --> S[Search for the 10 closest passages]
-    S --> M[Drop passages that score below 0.25]
+    S --> M[Drop passages that score below 0.57]
     M --> A{Any left?}
     A -- no --> N[Fixed answer, no AI call]
     A -- yes --> L[AI answers with the 9 rules and the numbered passages]
@@ -35,7 +35,7 @@ The model gets 9 rules:
 
 ## 2. Minimum score
 
-The search always returns the closest passages, even when none of them fit the question. Each one has a score, and a higher score means a closer match. Passages below **0.25** are dropped. The aim is to keep text that has nothing to do with the question away from the model. The value can be changed with `RETRIEVAL_MIN_SCORE`.
+The search always returns the closest passages, even when none of them fit the question. Each one has a score, and a higher score means a closer match. Passages below **0.57** are dropped. The aim is to keep text that has nothing to do with the question away from the model. The value can be changed with `RETRIEVAL_MIN_SCORE`.
 
 ## 3. No AI call without passages
 
@@ -63,5 +63,5 @@ This only changes the search. The model still sees the question as it was typed.
 
 ## Known limits
 
-- **The minimum score is low for our embedding model.** With `bge-small-en-v1.5`, questions that had nothing to do with MARP still scored 0.43 to 0.56, so almost nothing is dropped at 0.25. For these questions we rely on rules 5 and 6 of the prompt.
+- **The minimum score doesn't stop every unrelated question.** With `bge-small-en-v1.5`, most questions that had nothing to do with MARP scored below 0.57, but some about university life, such as accommodation or library opening times, scored 0.61 to 0.67. For these we rely on rules 5 and 6 of the prompt. A higher minimum would also drop real questions in everyday wording: "my nan died and I missed my exam" scored only 0.58.
 - **A short question on a new topic is treated as a follow-up**, so the previous question can affect the search.

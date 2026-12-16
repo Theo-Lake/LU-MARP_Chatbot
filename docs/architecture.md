@@ -80,7 +80,7 @@ sequenceDiagram
     RS->>Q: nearest chunks
     Q-->>RS: chunks + metadata
     RS-->>BE: results
-    BE->>BE: drop chunks with score below 0.25
+    BE->>BE: drop chunks with score below 0.57
     alt no chunk left, or retrieval failed
         BE->>DB: save fixed "couldn't find anything" answer
     else at least one chunk
