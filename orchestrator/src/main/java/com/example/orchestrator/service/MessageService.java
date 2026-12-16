@@ -107,7 +107,7 @@ public class MessageService {
   private final LLmProxyClient llmProxyClient;
   private final RetrievalClient retrievalClient;
 
-  @Value("${app.retrieval-min-score:0.25}")
+  @Value("${app.retrieval-min-score:0.57}")
   private double minScore;
 
   // How many of the chat's latest messages are sent to the LLM as history. 0 means all of them.
@@ -365,7 +365,7 @@ public class MessageService {
       results = List.of();
     }
 
-    // Drop the weak Qdrant packets, which are under the minimim score 0.25
+    // Drop the weak Qdrant packets, which are under the minimum score 0.57
     if (results != null) {
       int retrieved = results.size();
       results = results.stream().filter(r -> r.getScore() >= minScore).toList();
