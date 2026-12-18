@@ -1,6 +1,6 @@
 # Multi-Model-RAG-Assistant
 
-[![CI](https://github.com/Theo-Lake/Multi-Model-RAG-Assistant/actions/workflows/CI.yml/badge.svg)](https://github.com/Theo-Lake/Multi-Model-RAG-Assistant/actions/workflows/CI.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/Theo-Lake/Multi-Model-RAG-Assistant/CI.yml?branch=main&label=Multi-Model-RAG-Assistant-CI&logo=github)](https://github.com/Theo-Lake/Multi-Model-RAG-Assistant/actions/workflows/CI.yml)
 
 
 A chatbot that answers questions about Lancaster University's
